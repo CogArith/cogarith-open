@@ -1,0 +1,140 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: fmt + clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo fmt --check
+        run: cargo fmt --all -- --check
+      - name: cargo clippy
+        run: cargo clippy --all-targets --all-features -- -D warnings
+
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo test --all-features
+        run: cargo test --all-features
+      - name: cargo build --no-default-features
+        run: cargo build --no-default-features
+      - name: cargo test --no-default-features
+        run: cargo test --no-default-features
+
+  docs:
+    name: docs
+    runs-on: ubuntu-latest
+    env:
+      RUSTDOCFLAGS: -D warnings
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo doc
+        run: cargo doc --no-deps --all-features
+
+  leak-scan:
+    name: leak scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject private terminology
+        env:
+          # Deny-list, base64 encoded on purpose: this workflow is part of the
+          # public repository, so it must not itself contain the terms it
+          # rejects. Decode with: echo "$DENY_LIST_B64" | base64 -d
+          DENY_LIST_B64: bGlmCnNubgpzcGlraW5nCm5ldXJvbgpicmFpbgpjb2dhcml0aC1jb3JlCmNvZ2FyaXRoLWFwcApjb2dhcml0aC1sb2FkZXItcHJpdmF0ZQppbnB1dF9wcm9qZWN0aW9uCmNvbm5lY3Rpb25fd2VpZ2h0cwphYnNtYXgKenN0ZAo=
+        run: |
+          set -euo pipefail
+          terms="${RUNNER_TEMP}/deny-terms.txt"
+          printf '%s' "$DENY_LIST_B64" | base64 -d > "$terms"
+          if grep -rniF -f "$terms" \
+              --exclude-dir=.git \
+              --exclude-dir=target \
+              .; then
+            echo "::error::private terminology found in the open-source crate"
+            exit 1
+          fi
+          echo "no private terminology found"
+
+  dependency-isolation:
+    name: dependency isolation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: No path dependencies declared
+        run: |
+          set -euo pipefail
+          if grep -nE '^[[:space:]]*path[[:space:]]*=' Cargo.toml; then
+            echo "::error::path dependencies are not allowed in the open-source crate"
+            exit 1
+          fi
+      - name: Every dependency resolves from a registry
+        run: |
+          set -euo pipefail
+          cargo metadata --format-version 1 --all-features \
+            | jq -r '.packages[]
+                | select(.name != "cogarith-open")
+                | select(.source == null)
+                | "\(.name) \(.version)"' > local-deps.txt
+          if [ -s local-deps.txt ]; then
+            echo "::error::a dependency is resolved from a local path:"
+            cat local-deps.txt
+            exit 1
+          fi
+          echo "all dependencies resolve from a registry"
+      - name: Package license is Apache-2.0
+        run: |
+          set -euo pipefail
+          license="$(cargo metadata --format-version 1 --no-deps \
+            | jq -r '.packages[] | select(.name == "cogarith-open") | .license')"
+          echo "license: $license"
+          test "$license" = "Apache-2.0"
+      - name: Dependency licenses are allowed
+        run: |
+          set -euo pipefail
+          cargo metadata --format-version 1 --all-features \
+            | jq -r '.packages[] | select(.source != null) | "\(.name) \(.version) \(.license // "UNKNOWN")"' \
+            | sort -u
+          cargo metadata --format-version 1 --all-features \
+            | jq -e '[.packages[]
+                 | select(.source != null)
+                 | .license // "UNKNOWN"
+                 | select(test("Apache-2.0|MIT|BSD-2-Clause|BSD-3-Clause|ISC|Unicode-3.0|Zlib|CC0-1.0|MPL-2.0|0BSD") | not)] | length == 0'
+
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo package --list
+        run: cargo package --list --allow-dirty
+      - name: cargo publish --dry-run
+        run: cargo publish --dry-run --allow-dirty

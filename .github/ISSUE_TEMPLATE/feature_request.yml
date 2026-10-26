@@ -1,0 +1,75 @@
+name: Feature request
+description: Propose a new capability for cogarith-open.
+title: "feat: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        `cogarith-open` is the public loading layer. Proposals that require the
+        private `.cogarith` parser, private algorithm details, a path dependency
+        on a private crate, or network access at load time are out of scope.
+        See the open-source boundary statement in README.md.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: This request fits the public layer and does not require private code.
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you unable to do today? Describe the use case, not the solution.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or behaviour
+      description: |
+        Sketch the shape you would like, for example a trait method, a new
+        `ModelFormat` variant, or a feature flag. Note whether it is a breaking
+        change to the public API.
+      render: rust
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Existing workarounds, other crates, or doing nothing.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Affected area
+      options:
+        - Format detection
+        - Loader and dispatch
+        - GGUF backend
+        - SafeTensors backend
+        - Adapter extension point
+        - Tokenizer
+        - Errors and diagnostics
+        - Documentation and examples
+        - Build, features and packaging
+    validations:
+      required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional context
+      description: Benchmarks, prior art, or links that inform the request.
+    validations:
+      required: false

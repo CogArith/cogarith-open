@@ -1,0 +1,41 @@
+cogarith-open
+Copyright 2026 COGARITH contributors
+
+This product is licensed under the Apache License, Version 2.0. See the
+LICENSE file for the full license text.
+
+-------------------------------------------------------------------------------
+Third-party software
+-------------------------------------------------------------------------------
+
+cogarith-open links against the following crates. Each remains under its own
+license; the list below reflects the direct dependencies declared in
+Cargo.toml at the time of this release.
+
+candle-core 0.11.0
+candle-nn 0.11.0
+candle-transformers 0.11.0
+  Copyright Hugging Face, Inc. and the Candle contributors
+  Licensed under the Apache License, Version 2.0 OR the MIT license.
+
+tokenizers 0.22.2
+  Copyright Hugging Face, Inc. and the Tokenizers contributors
+  Licensed under the Apache License, Version 2.0.
+
+serde 1.0.x
+serde_json 1.0.x
+  Copyright Erick Tryzelaar, David Tolnay and the Serde contributors
+  Licensed under the Apache License, Version 2.0 OR the MIT license.
+
+thiserror 2.0.x
+  Copyright David Tolnay and the Thiserror contributors
+  Licensed under the Apache License, Version 2.0 OR the MIT license.
+
+Transitive dependencies pulled in by the crates above (for example memmap2,
+rayon, safetensors, hf-hub and the onig/sys crates used by tokenizers) keep
+their own licenses. Run `cargo tree` for the exact graph of a given build, and
+`cargo deny check licenses` (or `cargo license`) to enumerate the licenses of
+every crate in it.
+
+cogarith-open itself contains no code from those projects. The GGUF and
+SafeTensors readers are thin adapters over the public candle APIs.

@@ -1,0 +1,38 @@
+[package]
+name = "cogarith-open"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+license = "Apache-2.0"
+description = "Unified model loading interface for .cogarith, GGUF and SafeTensors artifacts"
+repository = "https://example.invalid/cogarith-open"
+keywords = ["llm", "gguf", "safetensors", "inference"]
+categories = ["science"]
+
+[dependencies]
+candle-core = { version = "=0.11.0", default-features = false }
+candle-nn = { version = "=0.11.0", default-features = false }
+candle-transformers = { version = "=0.11.0", default-features = false, optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokenizers = { version = "0.22", optional = true }
+
+[features]
+default = ["gguf", "safetensors", "tokenizer"]
+# Native GGUF reader backed by candle.
+gguf = ["dep:candle-transformers"]
+# Native SafeTensors reader backed by candle.
+safetensors = ["dep:candle-transformers"]
+# HuggingFace tokenizer support for `LoadedModel::generate`.
+tokenizer = ["dep:tokenizers"]
+
+[dev-dependencies]
+# No extra dev dependencies: fixtures are generated in the system temp dir.
+
+[[example]]
+name = "load_and_generate"
+required-features = ["gguf", "safetensors"]
+
+[[example]]
+name = "custom_adapter"

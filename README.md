@@ -1,0 +1,148 @@
+# cogarith-open
+
+Unified loading interface for three local model containers:
+
+| Format | Backend | Notes |
+|---|---|---|
+| GGUF | candle (`quantized_llama`) | native reader; Q4_K_M / Q8_0 supported |
+| SafeTensors | candle (`llama`) | needs a sibling `config.json` |
+| `.cogarith` | injected adapter | parser is **not** part of this crate |
+
+The crate is deliberately small: it defines traits, format detection and the two
+native backends. The `.cogarith` container is handled by an application-supplied
+[`CogarithAdapter`], so this crate never depends on the private parser.
+
+## 开源边界声明
+
+`cogarith-open` 是 COGARITH 的公开加载层，只负责"识别容器格式、调用后端、返回可执行模型"这三件事。边界如下：
+
+1. **`.cogarith` 解析不在本仓库。** 本 crate 只知道该容器的 4 字节魔数前缀（`COGA`）和一个 trait。任何 `.cogarith` 文件的解析都必须由调用方注入 `CogarithAdapter` 实现；未注入时加载返回 `LoadError::FormatNotSupported`，不会 panic，也不会回退到其它格式。
+2. **不包含私有算法。** 量化细节、权重布局、签名与信任策略、模型清单校验等均属于私有层，本 crate 不读取、不校验、不推断。
+3. **只做格式校验，不做沙箱。** `detect_format` 最多读取 8 字节；两个原生后端把解析工作交给 candle。对恶意构造的输入，本 crate 提供的是格式层面的错误返回，而不是进程级隔离。不可信文件应在外部沙箱中处理。
+4. **无网络、无遥测。** 本 crate 不下载模型、不访问网络、不上报任何数据。
+5. **许可证为 Apache-2.0。** 见 `LICENSE` 与 `NOTICE`。
+
+## 公开 API 概览
+
+| 项 | 作用 |
+|---|---|
+| `detect_format(path)` / `ModelFormat` | 读魔数或扩展名，判定 `Cogarith` / `Gguf` / `SafeTensors` |
+| `LoaderBuilder` | 组装 `Loader`：可选的 `CogarithAdapter`、可选的 `Tokenizer` |
+| `Loader` | `detect()` 与 `load()`；按格式分派到后端 |
+| `ModelLoader` | 单一格式的加载器 trait，两个内置后端实现它 |
+| `LoadedModel` | `forward`、`generate_tokens`、`generate`、`vocab_size`、`metadata`、`tokenizer` |
+| `CogarithAdapter` | `.cogarith` 的注入点；`load_model` 必须实现，`load_var_builder` 有默认实现 |
+| `VarBuilderLike` | 面向工具/巡检的只读张量视图 |
+| `Tokenizer` / `HuggingFaceTokenizer` | 文本与 token id 互转；HuggingFace 实现由 `tokenizer` feature 提供 |
+| `LoadError` / `InferenceError` | 结构化错误 |
+
+`forward` 的契约固定为：输入 `[batch, seq]`，输出 `[batch, vocab]`（仅最后一个位置）。这是 candle 的 Llama 实现本身的行为，`generate_tokens` 也依赖它。
+
+## 最小示例
+
+```rust
+use cogarith_open::{Device, LoaderBuilder};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let loader = LoaderBuilder::new().build();
+
+    // 先探测，再加载。
+    let format = loader.detect("model.gguf")?;
+    println!("format: {format}");
+
+    let mut model = loader.load("model.gguf", &Device::Cpu)?;
+    println!("vocab: {}", model.vocab_size());
+
+    let input = candle_core::Tensor::zeros((1, 4), candle_core::DType::U32, &Device::Cpu)?;
+    let logits = model.forward(&input)?; // [1, vocab]
+    println!("logits: {:?}", logits.dims());
+    Ok(())
+}
+```
+
+注入私有容器适配器：
+
+```rust
+use cogarith_open::{CogarithAdapter, Device, LoadError, LoadedModel, LoaderBuilder};
+use std::path::Path;
+
+struct MyAdapter;
+
+impl CogarithAdapter for MyAdapter {
+    fn load_model(
+        &self,
+        path: &Path,
+        device: &Device,
+    ) -> Result<Box<dyn LoadedModel>, LoadError> {
+        // 委托给私有解析器，再把张量映射到 candle。
+        let _ = (path, device);
+        Err(LoadError::AdapterError("not implemented".into()))
+    }
+}
+
+let loader = LoaderBuilder::new()
+    .with_cogarith_adapter(Box::new(MyAdapter))
+    .build();
+assert!(loader.has_cogarith_adapter());
+```
+
+没有适配器时，加载 `.cogarith` 返回 `LoadError::FormatNotSupported`。
+
+## Tokenizer
+
+`LoadedModel::generate` 需要文本进出，因此必须挂载 tokenizer：
+
+```rust
+use std::sync::Arc;
+use cogarith_open::{HuggingFaceTokenizer, LoaderBuilder};
+
+fn build() -> Result<cogarith_open::Loader, Box<dyn std::error::Error>> {
+    let tokenizer = HuggingFaceTokenizer::from_file("tokenizer.json")?;
+    Ok(LoaderBuilder::new()
+        .with_tokenizer(Arc::new(tokenizer))
+        .build())
+}
+```
+
+没有 tokenizer 时用 `generate_tokens`，自行解码 id。
+
+## Features
+
+| Feature | Default | Effect |
+|---|---|---|
+| `gguf` | yes | native GGUF reader |
+| `safetensors` | yes | native SafeTensors reader |
+| `tokenizer` | yes | HuggingFace `tokenizer.json` support |
+
+关闭默认特性可得到只做格式探测的精简构建：
+
+```toml
+cogarith-open = { version = "0.1", default-features = false }
+```
+
+## Examples
+
+```bash
+cargo run --example load_and_generate -- --format gguf model.gguf --tokenizer tokenizer.json
+cargo run --example custom_adapter
+```
+
+## 构建与测试
+
+Windows + MSVC 下使用隔离的 `CARGO_HOME`：
+
+```powershell
+cmd /c "set VSINSTALLDIR=&& set VCINSTALLDIR=&& set VCToolsInstallDir=&& set CARGO_HOME=F:\DevCache\cargo&& call F:\VSBuildTools\VC\Auxiliary\Build\vcvars64.bat >nul && cargo test --offline"
+```
+
+测试全部使用合成数据与临时目录，不需要联网，也不需要下载模型。
+
+## 贡献
+
+见 `CONTRIBUTING.md` 与 `CODE_OF_CONDUCT.md`。安全问题的上报流程见 `SECURITY.md`。
+
+## License
+
+Apache-2.0. See `LICENSE` and `NOTICE`.
+
+[`CogarithAdapter`]: https://docs.rs/cogarith-open/latest/cogarith_open/trait.CogarithAdapter.html

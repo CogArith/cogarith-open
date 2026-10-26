@@ -1,0 +1,105 @@
+name: Bug report
+description: Something in cogarith-open behaves incorrectly.
+title: "bug: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please do not paste credentials, private model
+        files, or anything taken from a private `.cogarith` artifact.
+        Security issues go through SECURITY.md, not this form.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Preflight
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: This is not a security vulnerability.
+          required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: cogarith-open version
+      description: Output of `cargo tree -i cogarith-open`, or the git commit.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+
+  - type: input
+    id: toolchain
+    attributes:
+      label: Toolchain and platform
+      description: Output of `rustc -V` plus the OS and target triple.
+      placeholder: "rustc 1.97.0 (2d8144b78 2026-07-07) / Windows 10 x86_64-pc-windows-msvc"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: format
+    attributes:
+      label: Model format
+      options:
+        - GGUF
+        - SafeTensors
+        - .cogarith (injected adapter)
+        - Format detection only
+        - Not format specific
+    validations:
+      required: true
+
+  - type: input
+    id: features
+    attributes:
+      label: Enabled features
+      description: The feature list used for the failing build.
+      placeholder: "default (gguf, safetensors, tokenizer)"
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: The observed behaviour, including the full error value.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproducer
+      description: |
+        A short program or test that triggers the bug. Prefer synthetic tensors
+        and a temporary directory. If a file is needed, describe how to build
+        the smallest one that reproduces the issue.
+      render: rust
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Backtrace or logs
+      description: Output of `RUST_BACKTRACE=1`. Remove anything sensitive.
+      render: shell
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional context
+      description: Anything else that may help, such as a related upstream candle issue.
+    validations:
+      required: false
