@@ -64,17 +64,39 @@ jobs:
       - uses: actions/checkout@v4
       - name: Reject private terminology
         env:
-          # Deny-list, base64 encoded on purpose: this workflow is part of the
-          # public repository, so it must not itself contain the terms it
-          # rejects. Decode with: echo "$DENY_LIST_B64" | base64 -d
-          DENY_LIST_B64: bGlmCnNubgpzcGlraW5nCm5ldXJvbgpicmFpbgpjb2dhcml0aC1jb3JlCmNvZ2FyaXRoLWFwcApjb2dhcml0aC1sb2FkZXItcHJpdmF0ZQppbnB1dF9wcm9qZWN0aW9uCmNvbm5lY3Rpb25fd2VpZ2h0cwphYnNtYXgKenN0ZAo=
+          # 通用术语：这些是 SNN / 量化领域的标准词汇，不构成内部信息。
+          # 写在工作流里是有意的：它们不是秘密，而是这个仓库不应提到的词。
+          PUBLIC_TERMS: |
+            lif
+            snn
+            spiking
+            neuron
+            brain
+            absmax
+            zstd
+          # 架构类术语（内部 crate 名、张量名）**不能写在公开仓库里**——
+          # base64 不是保护，任何人都可以解码。放在仓库 secret（LEAK_DENY_TERMS）里。
+          # 复制出去的 fork 没有这个 secret，检查会只跑通用术语——
+          # 这是有意的：上游仓库必须严格，不能要求每个 fork 都配秘密。
+          LEAK_DENY_TERMS: ${{ secrets.LEAK_DENY_TERMS }}
         run: |
           set -euo pipefail
           terms="${RUNNER_TEMP}/deny-terms.txt"
-          printf '%s' "$DENY_LIST_B64" | base64 -d > "$terms"
-          if grep -rniF -f "$terms" \
+          printf '%s\n' "$PUBLIC_TERMS" | sed '/^$/d' > "$terms"
+          if [ -n "${LEAK_DENY_TERMS:-}" ]; then
+            printf '%s' "$LEAK_DENY_TERMS" | sed '/^$/d' >> "$terms"
+          else
+            echo "::notice::LEAK_DENY_TERMS is not set; scanning public terms only"
+          fi
+          echo "deny-list entries: $(wc -l < "$terms")"
+          # -w：整词匹配。用 -F 的话 "lif" 会命中 "life"、"spl if"，
+          # 第一个写 README 写 "life" 的贡献者就会被误报。
+          # 必须排除工作流自身：否则词表会命中自己，
+          # 扫描器永远报错或永远假阳性——这正是上一版的隐弊。
+          if grep -rniwF -f "$terms" \
               --exclude-dir=.git \
               --exclude-dir=target \
+              --exclude=ci.yml \
               .; then
             echo "::error::private terminology found in the open-source crate"
             exit 1
