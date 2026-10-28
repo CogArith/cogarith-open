@@ -36,6 +36,31 @@ pub trait CogarithAdapter: Send + Sync {
     /// This is the primary path used by [`Loader`].
     fn load_model(&self, path: &Path, device: &Device) -> Result<Box<dyn LoadedModel>, LoadError>;
 
+    /// Report whether `path` is a container this adapter understands.
+    ///
+    /// # 为什么它存在
+    ///
+    /// 正常情况下容器看扩展名就够了。但用户会把文件改名（`model.bin`、
+    /// `weights.dat`）。没有这个方法时，本 crate 只能因为“扩展名不对”而拒绝，
+    /// 根本不给 adapter 看一眼——那就是漏判。
+    ///
+    /// # 实现要求（强制）
+    ///
+    /// - **只读前 N 字节**（64 足够），不读全文件；它会在每次加载未知扩展名
+    ///   文件时被调用，O(n) 读会变成性能问题。
+    /// - **做完整校验**：魔数 + header 至少两项。只比前 4 字节等于把误判
+    ///   从本 crate 转移到 adapter，没解决问题。
+    /// - **返回 `bool` 而不报错**：`false` 是“不是我的格式”，不是“文件损坏”。
+    /// - **不泄露任何字节**：本 crate 只看到 `true`/`false`，拿不到魔数、header 或任何
+    ///   内容；调用方也不得把 probe 读到的字节写进日志。
+    ///
+    /// 默认实现返回 `false`（fail-closed）：不实现 probe 的 adapter 不会因为“不知道”
+    /// 而被当成命中。
+    fn probe(&self, path: &Path) -> bool {
+        let _ = path;
+        false
+    }
+
     /// Optional tensor-level view, for tooling and inspection.
     ///
     /// The default implementation reports the format as unsupported, so an
@@ -162,8 +187,32 @@ pub struct Loader {
 
 impl Loader {
     /// Detect the format of `path` without loading it.
+    ///
+    /// 与自由函数 [`detect_format`] 的区别：这里**会用已注册的 adapter 做 probe**，
+    /// 所以改名的私有容器也能被认出来。
     pub fn detect(&self, path: impl AsRef<Path>) -> Result<ModelFormat, LoadError> {
-        detect_format(path)
+        self.resolve_format(path.as_ref())
+    }
+
+    /// 先按扩展名/魔数判定；判不出时才请 adapter 做 probe。
+    ///
+    /// # 三条边界
+    ///
+    /// 1. 只在 `UnknownFormat` 时才 probe——扩展名已经明确的文件不产生额外 IO。
+    /// 2. 没有 adapter 就不 probe——没有私有层时“私有格式”本来就不该认。
+    /// 3. probe 返回 `false` 时**保留原错误**（`UnknownFormat`，带路径），而不是换成
+    ///    `FormatNotSupported`——后者会让用户以为“格式对但没装 adapter”。
+    fn resolve_format(&self, path: &Path) -> Result<ModelFormat, LoadError> {
+        match detect_format(path) {
+            Ok(format) => Ok(format),
+            Err(LoadError::UnknownFormat { path: original }) => {
+                match self.cogarith_adapter.as_ref() {
+                    Some(adapter) if adapter.probe(path) => Ok(ModelFormat::Cogarith),
+                    _ => Err(LoadError::UnknownFormat { path: original }),
+                }
+            }
+            Err(other) => Err(other),
+        }
     }
 
     /// Whether a `.cogarith` adapter was injected.
@@ -178,7 +227,7 @@ impl Loader {
         device: &Device,
     ) -> Result<Box<dyn LoadedModel>, LoadError> {
         let path = path.as_ref();
-        let format = detect_format(path)?;
+        let format = self.resolve_format(path)?;
         match format {
             ModelFormat::Cogarith => match self.cogarith_adapter.as_ref() {
                 Some(adapter) => adapter.load_model(path, device),
@@ -275,9 +324,32 @@ mod tests {
 
     struct StubAdapter {
         called: std::sync::atomic::AtomicUsize,
+        probed: std::sync::atomic::AtomicUsize,
+        /// probe 的返回值。
+        probe_result: bool,
+    }
+
+    impl StubAdapter {
+        fn new(probe_result: bool) -> Self {
+            Self {
+                called: std::sync::atomic::AtomicUsize::new(0),
+                probed: std::sync::atomic::AtomicUsize::new(0),
+                probe_result,
+            }
+        }
+
+        fn probes(&self) -> usize {
+            self.probed.load(std::sync::atomic::Ordering::SeqCst)
+        }
     }
 
     impl CogarithAdapter for StubAdapter {
+        fn probe(&self, _path: &Path) -> bool {
+            self.probed
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.probe_result
+        }
+
         fn load_model(
             &self,
             _path: &Path,
@@ -308,7 +380,7 @@ mod tests {
 
     #[test]
     fn cogarith_without_adapter_is_not_supported_and_does_not_panic() {
-        let path = temp_file("no-adapter.cogarith", b"COGA\x02\x00\x00\x00");
+        let path = temp_file("no-adapter.cogarith", b"synthetic container bytes");
         let loader = LoaderBuilder::new().build();
         assert!(!loader.has_cogarith_adapter());
         match loader.load(&path, &Device::Cpu) {
@@ -323,11 +395,9 @@ mod tests {
 
     #[test]
     fn cogarith_with_adapter_dispatches_to_it() {
-        let path = temp_file("with-adapter.cogarith", b"COGA\x02\x00\x00\x00");
+        let path = temp_file("with-adapter.cogarith", b"synthetic container bytes");
         let loader = LoaderBuilder::new()
-            .with_cogarith_adapter(Box::new(StubAdapter {
-                called: std::sync::atomic::AtomicUsize::new(0),
-            }))
+            .with_cogarith_adapter(Box::new(StubAdapter::new(false)))
             .build();
         assert!(loader.has_cogarith_adapter());
         let mut model = loader.load(&path, &Device::Cpu).unwrap();
@@ -341,11 +411,9 @@ mod tests {
 
     #[test]
     fn generate_without_tokenizer_is_an_error() {
-        let path = temp_file("no-tokenizer.cogarith", b"COGA\x02\x00\x00\x00");
+        let path = temp_file("no-tokenizer.cogarith", b"synthetic container bytes");
         let loader = LoaderBuilder::new()
-            .with_cogarith_adapter(Box::new(StubAdapter {
-                called: std::sync::atomic::AtomicUsize::new(0),
-            }))
+            .with_cogarith_adapter(Box::new(StubAdapter::new(false)))
             .build();
         let mut model = loader.load(&path, &Device::Cpu).unwrap();
         assert!(matches!(
@@ -363,6 +431,116 @@ mod tests {
             loader.load(&path, &Device::Cpu),
             Err(LoadError::UnknownFormat { .. })
         ));
+        let _ = std::fs::remove_file(path);
+    }
+
+    // ---- probe：改名文件也能被认出，且本 crate 不接触魔数 ----
+
+    /// 改名的私有容器（无 `.cogarith` 扩展名）能通过 probe 被认出。
+    #[test]
+    fn renamed_container_is_recognised_through_probe() {
+        let path = temp_file("model.bin", b"whatever the private layer wants");
+        let loader = LoaderBuilder::new()
+            .with_cogarith_adapter(Box::new(StubAdapter::new(true)))
+            .build();
+
+        assert_eq!(loader.detect(&path).unwrap(), ModelFormat::Cogarith);
+        let model = loader.load(&path, &Device::Cpu).unwrap();
+        assert_eq!(model.vocab_size(), 32);
+        let _ = std::fs::remove_file(path);
+    }
+
+    /// probe 返回 false 时，保留 **UnknownFormat**（带路径），
+    /// 而不是换成 FormatNotSupported——后者会让用户以为“格式对但没装 adapter”。
+    #[test]
+    fn unknown_file_keeps_unknown_format_error() {
+        let path = temp_file("random.bin", b"not a container at all");
+        let loader = LoaderBuilder::new()
+            .with_cogarith_adapter(Box::new(StubAdapter::new(false)))
+            .build();
+
+        match loader.detect(&path) {
+            Err(LoadError::UnknownFormat { path: reported }) => {
+                assert_eq!(reported, path, "错误里必须带回原路径");
+            }
+            other => panic!("expected UnknownFormat, got {other:?}"),
+        }
+        let _ = std::fs::remove_file(path);
+    }
+
+    /// 没有 adapter 时不 probe——没有私有层，“私有格式”本来就不该认。
+    #[test]
+    fn no_adapter_means_unknown_extension_stays_unknown() {
+        let path = temp_file("lonely.bin", b"contents irrelevant");
+        let loader = LoaderBuilder::new().build();
+        assert!(!loader.has_cogarith_adapter());
+        assert!(matches!(
+            loader.detect(&path),
+            Err(LoadError::UnknownFormat { .. })
+        ));
+        let _ = std::fs::remove_file(path);
+    }
+
+    /// 扩展名已经明确时**不调 probe**——不产生额外 IO。
+    #[test]
+    fn known_extension_does_not_trigger_probe() {
+        let path = temp_file("direct.cogarith", b"contents irrelevant");
+        let adapter = std::sync::Arc::new(StubAdapter::new(true));
+
+        // 用 Arc 持有一份以便事后读计数；这里用另一个轻量方式。
+        let loader = LoaderBuilder::new()
+            .with_cogarith_adapter(Box::new(ProbeCounter(adapter.clone())))
+            .build();
+
+        assert_eq!(loader.detect(&path).unwrap(), ModelFormat::Cogarith);
+        assert_eq!(adapter.probes(), 0, "扩展名明确时不应 probe");
+        let _ = std::fs::remove_file(path);
+    }
+
+    /// 计数用的包装：转发到 Arc<StubAdapter>，便于测试读取计数。
+    struct ProbeCounter(std::sync::Arc<StubAdapter>);
+
+    impl CogarithAdapter for ProbeCounter {
+        fn probe(&self, path: &Path) -> bool {
+            self.0.probe(path)
+        }
+
+        fn load_model(
+            &self,
+            path: &Path,
+            device: &Device,
+        ) -> Result<Box<dyn LoadedModel>, LoadError> {
+            self.0.load_model(path, device)
+        }
+    }
+
+    /// 默认 `probe` 实现返回 false（fail-closed）：
+    /// 不实现 probe 的 adapter 不会因为“不知道”而被当成命中。
+    #[test]
+    fn default_probe_is_fail_closed() {
+        struct NoProbeAdapter;
+        impl CogarithAdapter for NoProbeAdapter {
+            fn load_model(
+                &self,
+                _path: &Path,
+                _device: &Device,
+            ) -> Result<Box<dyn LoadedModel>, LoadError> {
+                Ok(Box::new(StubModel {
+                    vocab: 8,
+                    metadata: HashMap::new(),
+                }))
+            }
+        }
+
+        let path = temp_file("unknown-ext.dat", b"contents irrelevant");
+        let loader = LoaderBuilder::new()
+            .with_cogarith_adapter(Box::new(NoProbeAdapter))
+            .build();
+
+        assert!(
+            matches!(loader.detect(&path), Err(LoadError::UnknownFormat { .. })),
+            "默认 probe 必须返回 false，否则任意未知文件都会被当成容器"
+        );
         let _ = std::fs::remove_file(path);
     }
 }

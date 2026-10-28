@@ -16,7 +16,7 @@ native backends. The `.cogarith` container is handled by an application-supplied
 
 `cogarith-open` 是 COGARITH 的公开加载层，只负责"识别容器格式、调用后端、返回可执行模型"这三件事。边界如下：
 
-1. **`.cogarith` 解析不在本仓库。** 本 crate 只知道该容器的 4 字节魔数前缀（`COGA`）和一个 trait。任何 `.cogarith` 文件的解析都必须由调用方注入 `CogarithAdapter` 实现；未注入时加载返回 `LoadError::FormatNotSupported`，不会 panic，也不会回退到其它格式。
+1. **`.cogarith` 解析器不在本仓库。** 本 crate **不知道私有容器的魔数**（连常量都没有），只看扩展名把 `.cogarith` 交给调用方注入的 `CogarithAdapter`；未注册 adapter 时返回 `LoadError::FormatNotSupported`，不 panic。**改名的容器**（如 `model.bin`）由 adapter 的 `probe()` 认出：probe 只返回 `bool`，本 crate 拿不到任何字节。
 2. **不包含私有算法。** 量化细节、权重布局、签名与信任策略、模型清单校验等均属于私有层，本 crate 不读取、不校验、不推断。
 3. **只做格式校验，不做沙箱。** `detect_format` 最多读取 8 字节；两个原生后端把解析工作交给 candle。对恶意构造的输入，本 crate 提供的是格式层面的错误返回，而不是进程级隔离。不可信文件应在外部沙箱中处理。
 4. **无网络、无遥测。** 本 crate 不下载模型、不访问网络、不上报任何数据。
@@ -31,7 +31,7 @@ native backends. The `.cogarith` container is handled by an application-supplied
 | `Loader` | `detect()` 与 `load()`；按格式分派到后端 |
 | `ModelLoader` | 单一格式的加载器 trait，两个内置后端实现它 |
 | `LoadedModel` | `forward`、`generate_tokens`、`generate`、`vocab_size`、`metadata`、`tokenizer` |
-| `CogarithAdapter` | `.cogarith` 的注入点；`load_model` 必须实现，`load_var_builder` 有默认实现 |
+| `CogarithAdapter` | `.cogarith` 的注入点；`load_model` 必须实现，`probe` 与 `load_var_builder` 有默认实现（probe 默认 `false`，fail-closed） |
 | `VarBuilderLike` | 面向工具/巡检的只读张量视图 |
 | `Tokenizer` / `HuggingFaceTokenizer` | 文本与 token id 互转；HuggingFace 实现由 `tokenizer` feature 提供 |
 | `LoadError` / `InferenceError` | 结构化错误 |

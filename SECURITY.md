@@ -84,10 +84,12 @@ integrators do not mistake this crate for a security boundary it is not.
    `VarBuilder::from_mmaped_safetensors`. Concurrent truncation or modification
    of the mapped file is undefined behaviour, as with any mmap. Keep model files
    on read-only storage that the loading process cannot write.
-4. **No authentication of the `.cogarith` container.** The crate knows a
-   4-byte magic prefix and a trait. Everything else, including integrity and
-   authenticity checks, is the adapter's responsibility. Without an adapter the
-   load fails closed with `LoadError::FormatNotSupported`.
+4. **No authentication of the `.cogarith` container.** The crate does not know
+   the container's magic, header or layout — it only knows the `.cogarith`
+   extension and a trait. Format detection for renamed files is delegated to
+   `CogarithAdapter::probe`, which returns a bare `bool`. Everything else,
+   including integrity and authenticity checks, is the adapter's responsibility.
+   Without an adapter the load fails closed with `LoadError::FormatNotSupported`.
 5. **No secret handling.** The crate never reads keys, tokens or credentials and
    provides no constant-time primitives. Do not store secrets in model metadata.
 6. **No network access.** Loading never downloads, resolves or phones home. A
