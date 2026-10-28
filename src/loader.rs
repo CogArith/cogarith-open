@@ -54,8 +54,23 @@ pub trait CogarithAdapter: Send + Sync {
     /// - **不泄露任何字节**：本 crate 只看到 `true`/`false`，拿不到魔数、header 或任何
     ///   内容；调用方也不得把 probe 读到的字节写进日志。
     ///
-    /// 默认实现返回 `false`（fail-closed）：不实现 probe 的 adapter 不会因为“不知道”
-    /// 而被当成命中。
+    /// # 默认实现的后果（必读）
+    ///
+    /// 默认返回 `false`。这是 fail-closed，但代价是**静默的**：
+    ///
+    /// ```text
+    /// 不实现 probe
+    ///   ⇒ 改名的容器文件认不出（只能靠 .cogarith 扩展名）
+    ///   ⇒ 用户改名后得到 LoadError::UnknownFormat
+    ///   ⇒ 用户以为“开源层不支持这个格式”，而实际是 adapter 没实现 probe
+    /// ```
+    ///
+    /// 所以：**如果你的 adapter 应该能认出改名文件，就必须实现它**。
+    /// 如果你只支持 `.cogarith` 扩展名，显式写 `fn probe(..) -> bool { false }`
+    /// 比依靠默认实现更好——那是一个**有意识的选择**，而不是遗忘。
+    ///
+    /// 注意：Rust 没有反射，本 crate **无法检测** probe 是否被覆写，
+    /// 因此无法在编译期或运行期强制。只能靠文档与接入日志。
     fn probe(&self, path: &Path) -> bool {
         let _ = path;
         false
@@ -148,7 +163,19 @@ impl LoaderBuilder {
     }
 
     /// Register the adapter used for `.cogarith` artifacts.
+    ///
+    /// 注册时会打一条 `debug` 提示，因为本 crate **无法检测** `probe` 是否被覆写（Rust 无反射）。
+    /// 提示内容是接入契约的提醒，不是警告：它不判断对错，只把“默认行为是什么”放到可发现的地方。
+    ///
+    /// 为什么不做“条件性提示”：要判断“probe 是否被覆写”就得要求实现者额外声明一个
+    /// 标记方法，而那个标记本身也会被忘记——多一层失效点，不如统一提醒。
     pub fn with_cogarith_adapter(mut self, adapter: Box<dyn CogarithAdapter>) -> Self {
+        log::debug!(
+            "cogarith-open: adapter registered. `CogarithAdapter::probe` defaults to \
+             `false`, so renamed container files (e.g. `model.bin`) will NOT be recognised. \
+             Implement `probe` if your adapter should accept them, or write \
+             `fn probe(..) -> bool {{ false }}` explicitly to record the choice."
+        );
         self.cogarith_adapter = Some(adapter);
         self
     }

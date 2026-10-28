@@ -31,6 +31,10 @@ thiserror 2.0.x
   Copyright David Tolnay and the Thiserror contributors
   Licensed under the Apache License, Version 2.0 OR the MIT license.
 
+log 0.4.x
+  Copyright The Rust Project Developers
+  Licensed under the Apache License, Version 2.0 OR the MIT license.
+
 Transitive dependencies pulled in by the crates above (for example memmap2,
 rayon, safetensors, hf-hub and the onig/sys crates used by tokenizers) keep
 their own licenses. Run `cargo tree` for the exact graph of a given build, and
