@@ -10,8 +10,10 @@
 //!
 //! # Why the `.cogarith` parser lives outside
 //!
-//! The container is a private artifact format. This crate only knows its magic
-//! prefix and a trait. Applications inject a concrete adapter at startup:
+//! The container is a private artifact format. This crate knows only the file
+//! extension and a trait — it does **not** know the container's magic prefix
+//! (there is no such constant here). Applications inject a concrete adapter at
+//! startup, and that adapter owns format detection for the private container:
 //!
 //! ```no_run
 //! use cogarith_open::{Device, LoaderBuilder, ModelFormat};

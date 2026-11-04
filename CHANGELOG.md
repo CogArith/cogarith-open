@@ -17,10 +17,12 @@ Initial release candidate.
 
 - Unified loader with a single dispatch surface over three model containers:
   GGUF, SafeTensors and the private `.cogarith` format.
-- `detect_format` and `ModelFormat`, which decide a format from the magic prefix
-  (at most eight bytes are read) and fall back to the file extension. A file
-  whose extension claims a format but whose magic is missing is reported as
-  `LoadError::MalformedFile` instead of `UnknownFormat`.
+- `detect_format` and `ModelFormat`. GGUF is recognised from its public magic
+  prefix (at most eight bytes are read); SafeTensors and the private container
+  are recognised from the file extension alone. This crate holds no magic
+  constant for the private container — its own detection lives in the injected
+  adapter. A file whose extension claims a format but whose magic is missing is
+  reported as `LoadError::MalformedFile` instead of `UnknownFormat`.
 - `CogarithAdapter` injection point. The `.cogarith` parser is not part of this
   crate; without an injected adapter, loading such a file returns
   `LoadError::FormatNotSupported` and never falls back to another format.
@@ -56,5 +58,5 @@ Initial release candidate.
 - No sandboxing of untrusted artifacts beyond format validation.
 - `.cogarith` support requires an application-supplied `CogarithAdapter`.
 
-[Unreleased]: https://example.invalid/cogarith-open/compare/v0.1.0...HEAD
-[0.1.0]: https://example.invalid/cogarith-open/releases/tag/v0.1.0
+[Unreleased]: https://github.com/your-org/cogarith-open/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/your-org/cogarith-open/releases/tag/v0.1.0

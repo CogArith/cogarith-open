@@ -17,7 +17,8 @@ use crate::error::LoadError;
 /// Container format of a model artifact.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ModelFormat {
-    /// Private container; only the magic prefix is known to this crate.
+    /// Private container; this crate knows only the `.cogarith` extension.
+    /// Recognition of the container's own magic happens in the injected adapter.
     Cogarith,
     /// GGUF, as used by llama.cpp and candle.
     Gguf,

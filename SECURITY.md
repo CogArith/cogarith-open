@@ -15,7 +15,7 @@ branches.
 Do not open a public issue, pull request or discussion for a suspected
 vulnerability.
 
-Report it privately to the maintainers at `security@cogarith.local`. Encrypt
+Report it privately to the maintainers at `security@cogarith.com`. Encrypt
 sensitive material if you can; ask for a key in your first message and do not
 send exploit details until you have one.
 

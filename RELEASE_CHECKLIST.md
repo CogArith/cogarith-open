@@ -1,32 +1,47 @@
 # cogarith-open v0.1.0 发布清单
 
-> 2026-10-28。状态：**阻塞在 2 个必须由维护者提供的值**。
-> 本文档是「填完值之后的执行步骤」，不是「发布计划」。
+> 2026-11-04。状态：**占位符已填，等待真实仓库地址**。
+> 本文档是「建好仓库之后要做的事」，不是「发布计划」。
 
 ---
 
-## 一、阻塞项：两个必须由人提供的值
+## 一、当前状态：占位符
 
-| # | 需要 | 当前值 | 为什么不能由 AI 生成 |
+| # | 值 | 当前内容 | 状态 |
 |---|---|---|---|
-| 1 | **仓库 URL** | `https://example.invalid/cogarith-open` | `example.invalid` 是 RFC 2606 保留域名（故意不可解析）。编一个"看起来像真的"URL 比停在占位符更糟——`cargo publish` 会把错的 metadata 发到 crates.io，且**发布后无法修改** |
-| 2 | **安全邮箱** | `security@cogarith.local` | `.local` 是 mDNS 保留后缀，邮件发不出去。必须换成真实可收信地址或邮件列表 |
+| 1 | 仓库 URL | `https://github.com/your-org/cogarith-open` | ⏳ 占位，需换成真实 org |
+| 2 | 安全邮箱 | `security@cogarith.com` | ✅ 已填 |
 
-### 1.1 需要替换的位置（全清单）
+之前这两个位置用的是 RFC 2606 保留域名 `example.invalid` 与 mDNS 后缀
+`cogarith.local`（都故意不可用）。现在换成了**显眼的 GitHub 占位**：`your-org`
+一眼就能看出没填，比一个看起来像真的假地址安全——`cargo publish` 会把
+`repository` 发到 crates.io，且**发布后无法修改**，只能发 `0.1.1` 补救。
+
+### 1.1 建好仓库后要替换的位置（全清单）
 
 | 文件 | 行 | 当前内容 |
 |---|---|---|
-| `Cargo.toml` | 12 | `repository = "https://example.invalid/cogarith-open"` |
-| `CHANGELOG.md` | 59 | `[Unreleased]: https://example.invalid/cogarith-open/compare/v0.1.0...HEAD` |
-| `CHANGELOG.md` | 60 | `[0.1.0]: https://example.invalid/cogarith-open/releases/tag/v0.1.0` |
-| `SECURITY.md` | 18 | ``security@cogarith.local`` |
-| `.github/ISSUE_TEMPLATE/config.yml` | 4 | `url: https://example.invalid/cogarith-open/security/policy` |
-| `.github/ISSUE_TEMPLATE/config.yml` | 7 | `url: https://example.invalid/cogarith-open/discussions` |
+| `Cargo.toml` | 13 | `repository = "https://github.com/your-org/cogarith-open"` |
+| `CHANGELOG.md` | 59 | `[Unreleased]: https://github.com/your-org/cogarith-open/compare/v0.1.0...HEAD` |
+| `CHANGELOG.md` | 60 | `[0.1.0]: https://github.com/your-org/cogarith-open/releases/tag/v0.1.0` |
+| `.github/ISSUE_TEMPLATE/config.yml` | 4 | `url: .../your-org/cogarith-open/security/policy` |
+| `.github/ISSUE_TEMPLATE/config.yml` | 7 | `url: .../your-org/cogarith-open/discussions` |
 
 **验收命令**（必须零命中）：
 
+```powershell
+Select-String -Path Cargo.toml,CHANGELOG.md,.github/ISSUE_TEMPLATE/config.yml -Pattern 'your-org'
 ```
-rg "example\.invalid|cogarith\.local" -g '!target' -g '!.git' .
+
+### 1.2 git remote
+
+按维护者要求**暂不配置**，由维护者在 GitHub 建好仓库后手动执行：
+
+```powershell
+cd cogarith-open
+git remote add origin https://github.com/<real-org>/cogarith-open.git
+git push -u origin main
+git push origin v0.1.0
 ```
 
 ---
@@ -54,21 +69,22 @@ rust-version = 1.82
 
 ---
 
-## 三、填完值之后的执行步骤
+## 三、建好仓库之后的执行步骤
 
 > 每步都要看到验收结果才能进下一步。
 
 | 顺序 | 动作 | 验收 |
 |---|---|---|
-| 1 | 填 `Cargo.toml` 的 `repository`（可选 `homepage`） | `cargo metadata --no-deps` 输出的 `repository` 是真实 URL |
-| 2 | 填 `SECURITY.md` 邮箱、`CHANGELOG.md` 两个链接、`ISSUE_TEMPLATE/config.yml` 两个 URL | `rg "example\.invalid\|cogarith\.local"` **零命中** |
+| 1 | 替换 5 处 `your-org` | 1.1 的验收命令零命中 |
+| 2 | `git remote add origin` + `git push -u origin main` | GitHub 上能看到 29 个打包文件对应的源码 |
 | 3 | `cargo publish --dry-run` | exit 0；打包 29 文件；无 warning |
 | 4 | `cargo package --list` | 包含 `LICENSE` / `NOTICE` / `README.md` / `CHANGELOG.md` / `SECURITY.md` / `CONTRIBUTING.md` / `CODE_OF_CONDUCT.md` |
-| 5 | 等维护者**逐项授权** push / `cargo publish` | 每步单独授权，不合并 |
+| 5 | 等维护者**逐项授权** push tag / `cargo publish` | 每步单独授权，不合并 |
 
 ### 3.1 第 3 步是「填完值的验收」，不是「填完就发」
 
-`--dry-run` 会真的走一遍打包 + 编译验证，只是不上传。它能在**不产生任何公开痕迹**的前提下回答：
+`--dry-run` 会真的走一遍打包 + 编译验证，只是不上传。它能在**不产生任何公开痕迹**
+的前提下回答：
 
 - 填的 URL 有没有破坏 manifest 解析
 - 包内容有没有因为改动而缺文件
@@ -76,7 +92,8 @@ rust-version = 1.82
 
 ### 3.2 一个已知的环境偏差
 
-`cargo publish --dry-run` **不能**加 `--offline`——它需要读 crates.io 索引做打包校验。实测报：
+`cargo publish --dry-run` **不能**加 `--offline`——它需要读 crates.io 索引做打包校验。
+实测报：
 
 ```
 error: attempting to make an HTTP request, but --offline was specified
@@ -91,18 +108,19 @@ error: attempting to make an HTTP request, but --offline was specified
 | # | 项 | 状态 |
 |---|---|---|
 | 1 | `cargo build` / `--no-default-features` | ✅ 通过 |
-| 2 | `cargo test` | ✅ 12 单元 + 1 doctest |
+| 2 | `cargo test` | ✅ 17 单元 + 1 doctest |
 | 3 | `cargo clippy --all-features -- -D warnings` | ✅ 零诊断 |
 | 4 | `cargo fmt --check` | ✅ 通过 |
-| 5 | 泄漏扫描（`lif`/`snn`/`cogarith-core`/`input_projection`/`absmax`/`zstd`） | ✅ 0 命中（含阳性对照验证扫描器有效） |
+| 5 | 泄漏扫描（扫描 6 类术语：通用领域词 + 架构标识词，词表见 `.github/workflows/ci.yml`） | ✅ 0 命中（含阳性对照验证扫描器有效） |
 | 6 | `cargo tree` 无 path 依赖 | ✅ 全部来自 registry |
 | 7 | `cargo doc --no-deps` | ✅ 无 broken links |
-| 8 | git 工作区 | ✅ 干净，commit `ec444c3`，tag `v0.1.0` |
 
 ---
 
 ## 五、发布后的第一件事
 
-`crates.io` 的 metadata **发布后不可修改**（只能 yank）。所以填值这一步值得慢一点、核对两遍。
+`crates.io` 的 metadata **发布后不可修改**（只能 yank）。所以填值这一步值得慢一点、
+核对两遍。
 
-如果发现填错，唯一补救是发布 `0.1.1` 并在 CHANGELOG 里说明——这也是为什么第 2 步的 `rg` 零命中验收不能跳过。
+如果发现填错，唯一补救是发布 `0.1.1` 并在 CHANGELOG 里说明——这也是为什么第 1 步的
+`your-org` 零命中验收不能跳过。
