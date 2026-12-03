@@ -16,6 +16,7 @@ use crate::error::LoadError;
 
 /// Container format of a model artifact.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ModelFormat {
     /// Private container; this crate knows only the `.cogarith` extension.
     /// Recognition of the container's own magic happens in the injected adapter.

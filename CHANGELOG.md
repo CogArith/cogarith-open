@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Nothing yet.
+### Changed
+
+- `VarBuilderLike` and `CogarithAdapter::load_var_builder` are now behind the
+  new `inspection` feature (off by default). Adapters implement `load_model`
+  alone; the tensor walk is opt-in.
+- Adapter error text is opaque by contract. `LoadError::adapter` and
+  `LoadError::backend` build short category codes; `AdapterError(String)` and
+  `Backend(String)` must never carry tensor names, layout indices or structural
+  terms.
+- `ModelFormat` is `#[non_exhaustive]`, so downstream matches stop being
+  exhaustive over the format set.
+- Documentation no longer shows concrete tensor-naming examples, and the
+  `probe` requirement is stated as "validate fully, return no bytes" rather than
+  a fixed byte/header recipe.
 
 ## [0.1.0] - 2026-10-26
 

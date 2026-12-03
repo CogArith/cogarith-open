@@ -38,10 +38,18 @@ pub enum LoadError {
     Io(#[from] std::io::Error),
 
     /// The injected adapter rejected the artifact.
+    ///
+    /// Opaque by contract: the payload is a short category, **not** a dump of
+    /// container internals. Build it with [`LoadError::adapter`] so the text
+    /// never carries tensor names, layout indices, structural terms or any other
+    /// detail from which the private format could be reconstructed.
     #[error("adapter error: {0}")]
     AdapterError(String),
 
     /// The inference backend rejected the artifact.
+    ///
+    /// Opaque by contract: a short technical category, never a dump of internal
+    /// container or model structure.
     #[error("backend error: {0}")]
     Backend(String),
 }
@@ -53,6 +61,25 @@ impl LoadError {
             format,
             reason: reason.into(),
         }
+    }
+
+    /// Build an opaque [`LoadError::AdapterError`] from a short category code.
+    ///
+    /// This is the only sanctioned way for an adapter to report a failure: pass
+    /// a generic category such as `"adapter load failed: missing component"` and
+    /// **never** internal identifiers (tensor names, layout indices, structural
+    /// terms). Keeping the payload category-level is what lets the public
+    /// interface stay callable without exposing the private container.
+    pub fn adapter(category: impl Into<String>) -> Self {
+        Self::AdapterError(category.into())
+    }
+
+    /// Build an opaque [`LoadError::Backend`] from a short category code.
+    ///
+    /// The payload must stay a generic backend category. Never embed tensor
+    /// names, layout indices or other container-structure terms in it.
+    pub fn backend(category: impl Into<String>) -> Self {
+        Self::Backend(category.into())
     }
 }
 

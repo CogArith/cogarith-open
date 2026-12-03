@@ -18,9 +18,13 @@ use crate::{
 
 /// Read-only tensor view over a foreign container.
 ///
-/// Names are generic LLM tensor names (`token_embd.weight`,
-/// `blk.0.attn_q.weight`, ...). The container's own bookkeeping stays inside the
-/// adapter.
+/// The adapter maps whatever internal layout it uses to a flat name→tensor
+/// table. Callers only ever see tensors and free-form metadata; the container's
+/// own bookkeeping (block layout, indices, roles) stays inside the adapter and
+/// is never part of this surface.
+///
+/// Only available with the `inspection` feature.
+#[cfg(feature = "inspection")]
 pub trait VarBuilderLike: Send + Sync {
     /// Fetch a tensor by name, validating its shape.
     fn get(&self, name: &str, shape: &[usize]) -> Result<Tensor, LoadError>;
@@ -46,12 +50,13 @@ pub trait CogarithAdapter: Send + Sync {
     ///
     /// # 实现要求（强制）
     ///
-    /// - **只读前 N 字节**（64 足够），不读全文件；它会在每次加载未知扩展名
+    /// - **只读文件头部的一小段前缀**，不读全文件；它会在每次加载未知扩展名
     ///   文件时被调用，O(n) 读会变成性能问题。
-    /// - **做完整校验**：魔数 + header 至少两项。只比前 4 字节等于把误判
-    ///   从本 crate 转移到 adapter，没解决问题。
+    /// - **由实现方自行完整校验**：是否属于本容器由 adapter 内部规则判定，
+    ///   本 crate 不假定校验由几项、哪几项组成。只比文件开头几个字节等于把
+    ///   误判从本 crate 转移到 adapter，没解决问题。
     /// - **返回 `bool` 而不报错**：`false` 是“不是我的格式”，不是“文件损坏”。
-    /// - **不泄露任何字节**：本 crate 只看到 `true`/`false`，拿不到魔数、header 或任何
+    /// - **不回填任何字节**：本 crate 只看到 `true`/`false`，拿不到魔数、header 或任何
     ///   内容；调用方也不得把 probe 读到的字节写进日志。
     ///
     /// # 默认实现的后果（必读）
@@ -78,8 +83,10 @@ pub trait CogarithAdapter: Send + Sync {
 
     /// Optional tensor-level view, for tooling and inspection.
     ///
-    /// The default implementation reports the format as unsupported, so an
-    /// adapter only has to implement [`CogarithAdapter::load_model`].
+    /// Only available with the `inspection` feature. The default implementation
+    /// reports the format as unsupported, so an adapter only has to implement
+    /// [`CogarithAdapter::load_model`].
+    #[cfg(feature = "inspection")]
     fn load_var_builder(
         &self,
         path: &Path,

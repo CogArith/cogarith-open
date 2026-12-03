@@ -37,6 +37,10 @@ gguf = ["dep:candle-transformers"]
 safetensors = ["dep:candle-transformers"]
 # HuggingFace tokenizer support for `LoadedModel::generate`.
 tokenizer = ["dep:tokenizers"]
+# Tensor-level inspection surface (`VarBuilderLike` + `CogarithAdapter::load_var_builder`).
+# Off by default: adapters do not have to expose a tensor walk. Enable only for
+# tooling that genuinely needs it.
+inspection = []
 
 [dev-dependencies]
 # No extra dev dependencies: fixtures are generated in the system temp dir.
@@ -47,3 +51,4 @@ required-features = ["gguf", "safetensors"]
 
 [[example]]
 name = "custom_adapter"
+required-features = ["inspection"]

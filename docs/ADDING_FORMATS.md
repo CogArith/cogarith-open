@@ -60,10 +60,11 @@ let loader = LoaderBuilder::new()
 
 ## Rules
 
-1. **Do not leak container internals into this crate.** Tensor names in
-   `VarBuilderLike::get` use generic LLM names (`token_embd.weight`,
-   `blk.0.attn_q.weight`, ...). Bookkeeping such as layer indices belongs to the
-   adapter.
+1. **Do not leak container internals into this crate.** When using the optional
+   `VarBuilderLike::get` (behind the `inspection` feature), tensor names are a
+   flat name→tensor table chosen by the adapter; the crate does not prescribe a
+   naming scheme and no concrete tensor names appear in this repository.
+   Bookkeeping such as layer indices belongs to the adapter.
 2. **Fail closed.** An unrecognised artifact returns an error. Never guess, never
    downgrade to another format.
 3. **Validate before allocating.** Check declared sizes against the file length
@@ -71,7 +72,9 @@ let loader = LoaderBuilder::new()
    multi-gigabyte allocation.
 4. **Return structured errors.** `LoadError::MalformedFile` for a corrupt
    artifact, `LoadError::FormatNotSupported` when no loader exists,
-   `LoadError::AdapterError` when policy rejects the file.
+   `LoadError::AdapterError` (build it with `LoadError::adapter`) when policy
+   rejects the file. Adapter error text is opaque: a short category, never
+   tensor names, layout indices or structural terms.
 5. **Keep `forward` shapes stable.** `[batch, seq]` in, `[batch, vocab]` out.
    That is what candle's Llama implementations return: they narrow to the last
    position (`x.i((.., seq_len - 1, ..))`) before the output head, so the sequence
@@ -93,3 +96,7 @@ fn adapter_reports_missing_artifact() {
     assert!(matches!(error, LoadError::AdapterError(_) | LoadError::Io(_)));
 }
 ```
+
+The tensor-level view (`CogarithAdapter::load_var_builder` and
+`VarBuilderLike`) is only compiled with the `inspection` feature. Most adapters
+do not need it; implement `load_model` alone.

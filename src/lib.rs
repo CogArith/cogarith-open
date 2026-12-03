@@ -48,6 +48,7 @@
 //! | `gguf` | native GGUF reader (candle) |
 //! | `safetensors` | native SafeTensors reader (candle) |
 //! | `tokenizer` | HuggingFace tokenizer for [`LoadedModel::generate`] |
+//! | `inspection` | Optional tensor-level view (`VarBuilderLike` / `load_var_builder`) |
 
 #![forbid(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
@@ -60,9 +61,9 @@ pub mod tokenizer;
 
 pub use error::{InferenceError, LoadError};
 pub use format::{detect_format, ModelFormat};
-pub use loader::{
-    CogarithAdapter, LoadedModel, Loader, LoaderBuilder, ModelLoader, VarBuilderLike,
-};
+#[cfg(feature = "inspection")]
+pub use loader::VarBuilderLike;
+pub use loader::{CogarithAdapter, LoadedModel, Loader, LoaderBuilder, ModelLoader};
 #[cfg(feature = "tokenizer")]
 pub use tokenizer::HuggingFaceTokenizer;
 pub use tokenizer::Tokenizer;
