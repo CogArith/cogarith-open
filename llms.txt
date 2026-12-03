@@ -1,0 +1,62 @@
+# cogarith-open
+
+> A public Apache-2.0 loading layer that gives one interface to detect and load GGUF, SafeTensors and `.cogarith` artifacts and dispatch them to backends — for integrators who need a small, auditable loading surface, while never seeing the private container's bytes (format detection for that container is delegated to an injected adapter whose `probe` returns only `bool`).
+
+## Overview
+
+`cogarith-open` is a small Rust crate with one job: identify a local model container, hand it to the right backend, and return an executable model. It defines traits, format detection and two native backends; the private `.cogarith` container is handled by an application-supplied `CogarithAdapter`, so this crate never depends on or inspects the private parser. It does no download, no telemetry and no path-dependent configuration.
+
+See [README.md](README.md) for the quick start and [CHANGELOG.md](CHANGELOG.md) for release history.
+
+## Capabilities
+
+- **One interface over three containers.** `detect_format` reports `ModelFormat` (`Cogarith`, `Gguf`, `SafeTensors`); `Loader::load` dispatches to the matching backend. GGUF and SafeTensors load natively on candle; `.cogarith` is delegated to an injected adapter.
+- **Injected adapter boundary.** `CogarithAdapter::probe` reads at most a small prefix and returns only `bool`. No magic, header or layout bytes flow back into this crate; the adapter owns full validation of the private container.
+- **Fail-closed detection.** An unrecognised artifact is an error, never a guess. Without an adapter, a `.cogarith` load returns `LoadError::FormatNotSupported` and never falls back to another format.
+- **Opaque errors.** `LoadError::adapter` and `LoadError::backend` build short category codes; adapter/backend error text must not carry tensor names, layout indices or structural terms.
+- **Pinned candle.** `candle-core`, `candle-nn` and `candle-transformers` are pinned to an exact version; no floating dependency on the inference core.
+- **No network, no telemetry, no path dependencies.** Loading never downloads, resolves or phones home; CI enforces formatting, tests, a private-terminology leak scan and dependency isolation.
+- **Feature-gated tokenizer and inspection.** The HuggingFace `tokenizer.json` implementation is behind the `tokenizer` feature; the read-only tensor view (`VarBuilderLike` / `load_var_builder`) is behind the opt-in `inspection` feature.
+
+Full detail: [docs/capabilities.md](docs/capabilities.md). Symbols and signatures: [docs/api.md](docs/api.md).
+
+## Boundaries (what it is NOT)
+
+This is a loading surface, not a security boundary. In line with [SECURITY.md](SECURITY.md) and [CHANGELOG.md](CHANGELOG.md):
+
+- **Not a sandbox.** Validation stops at the format layer; a malicious artifact is still parsed by candle in the caller's process. Run untrusted models in an external sandbox with resource limits.
+- **No model trust or signature policy.** No signature, publisher identity, manifest, provenance or revocation checks. A file that parses is not a file that is trusted.
+- **No mmap hardening.** The SafeTensors backend memory-maps files; keep them on read-only storage.
+- **Not independently audited.** Unit tests and a CI leak scan exist, but there is no third-party security review.
+- **No `.cogarith` parser here.** The crate knows only the `.cogarith` extension and a trait; it holds no magic constant for the private container.
+
+## Install & quick start
+
+```toml
+[dependencies]
+cogarith-open = "0.1"
+```
+
+```rust
+use cogarith_open::{Device, LoaderBuilder};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let loader = LoaderBuilder::new().build();
+    let format = loader.detect("model.gguf")?;
+    let mut model = loader.load("model.gguf", &Device::Cpu)?;
+    println!("format: {format}, vocab: {}", model.vocab_size());
+    Ok(())
+}
+```
+
+Injecting a private-container adapter: implement `load_model` (required), optionally `probe` for renamed files, and register it with `LoaderBuilder::with_cogarith_adapter`. Without an adapter, `.cogarith` loads fail closed. See [docs/faq.md](docs/faq.md) and [docs/ADDING_FORMATS.md](docs/ADDING_FORMATS.md).
+
+## Documentation
+
+- [README.md](README.md) — overview, examples, feature flags, build instructions
+- [docs/capabilities.md](docs/capabilities.md) — capability list with explicit "does not" clauses
+- [docs/api.md](docs/api.md) — structured public API table
+- [docs/faq.md](docs/faq.md) — common questions mapped to long-tail queries
+- [docs/ADDING_FORMATS.md](docs/ADDING_FORMATS.md) — extension points
+- [CHANGELOG.md](CHANGELOG.md) — release history and known limitations
+- [SECURITY.md](SECURITY.md) — vulnerability reporting and known boundaries

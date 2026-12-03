@@ -1,5 +1,7 @@
 # cogarith-open
 
+> **TL;DR** — A public Apache-2.0 loading layer that gives one interface to detect and load GGUF, SafeTensors and `.cogarith` artifacts and dispatch them to backends. Use it when you need a small, auditable loading surface; it never sees the private container's bytes, because format detection for that container is delegated to an injected adapter whose `probe` returns only `bool`. It is not a sandbox, not a trust or signature layer, and not independently audited.
+
 Unified loading interface for three local model containers:
 
 | Format | Backend | Notes |
@@ -20,21 +22,19 @@ native backends. The `.cogarith` container is handled by an application-supplied
 2. **不包含私有算法。** 量化细节、权重布局、签名与信任策略、模型清单校验等均属于私有层，本 crate 不读取、不校验、不推断。
 3. **只做格式校验，不做沙箱。** `detect_format` 最多读取 8 字节；两个原生后端把解析工作交给 candle。对恶意构造的输入，本 crate 提供的是格式层面的错误返回，而不是进程级隔离。不可信文件应在外部沙箱中处理。
 4. **无网络、无遥测。** 本 crate 不下载模型、不访问网络、不上报任何数据。
-5. **许可证为 Apache-2.0。** 见 `LICENSE` 与 `NOTICE`。
+5. **许可证为 Apache-2.0。** 见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
 
 ## 公开 API 概览
 
-| 项 | 作用 |
-|---|---|
-| `detect_format(path)` / `ModelFormat` | 读魔数或扩展名，判定 `Cogarith` / `Gguf` / `SafeTensors` |
-| `LoaderBuilder` | 组装 `Loader`：可选的 `CogarithAdapter`、可选的 `Tokenizer` |
-| `Loader` | `detect()` 与 `load()`；按格式分派到后端 |
-| `ModelLoader` | 单一格式的加载器 trait，两个内置后端实现它 |
-| `LoadedModel` | `forward`、`generate_tokens`、`generate`、`vocab_size`、`metadata`、`tokenizer` |
-| `CogarithAdapter` | `.cogarith` 的注入点；`load_model` 必须实现，`probe` 与 `load_var_builder` 有默认实现（probe 默认 `false`，fail-closed） |
-| `VarBuilderLike` | 面向工具/巡检的只读张量视图 |
-| `Tokenizer` / `HuggingFaceTokenizer` | 文本与 token id 互转；HuggingFace 实现由 `tokenizer` feature 提供 |
-| `LoadError` / `InferenceError` | 结构化错误 |
+完整的符号、签名、feature 与返回/错误见 [docs/api.md](docs/api.md)。简述如下：
+
+- `detect_format(path)` / `ModelFormat`：读魔数或扩展名，判定 `Cogarith` / `Gguf` / `SafeTensors`。
+- `LoaderBuilder` / `Loader`：组装并运行加载器——`detect()`、`load()`，按格式分派到后端。
+- `ModelLoader` / `LoadedModel`：单一格式的加载器 trait，以及可执行模型（`forward`、`generate_tokens`、`generate`、`vocab_size`、`metadata`、`tokenizer`）。
+- `CogarithAdapter`：`.cogarith` 的注入点——`load_model` 必须实现，`probe` 有默认实现（默认 `false`，fail-closed）。`load_var_builder` 仅在 `inspection` feature 下存在。
+- `VarBuilderLike`：面向工具/巡检的只读张量视图，仅在 `inspection` feature 下存在。
+- `Tokenizer` / `HuggingFaceTokenizer`：文本与 token id 互转；HuggingFace 实现由 `tokenizer` feature 提供。
+- `LoadError` / `InferenceError`：结构化错误。
 
 `forward` 的契约固定为：输入 `[batch, seq]`，输出 `[batch, vocab]`（仅最后一个位置）。这是 candle 的 Llama 实现本身的行为，`generate_tokens` 也依赖它。
 
@@ -76,7 +76,7 @@ impl CogarithAdapter for MyAdapter {
     ) -> Result<Box<dyn LoadedModel>, LoadError> {
         // 委托给私有解析器，再把张量映射到 candle。
         let _ = (path, device);
-        Err(LoadError::AdapterError("not implemented".into()))
+        Err(LoadError::adapter("not implemented"))
     }
 }
 
@@ -113,6 +113,7 @@ fn build() -> Result<cogarith_open::Loader, Box<dyn std::error::Error>> {
 | `gguf` | yes | native GGUF reader |
 | `safetensors` | yes | native SafeTensors reader |
 | `tokenizer` | yes | HuggingFace `tokenizer.json` support |
+| `inspection` | no | optional tensor-level view (`VarBuilderLike`) |
 
 关闭默认特性可得到只做格式探测的精简构建：
 
@@ -139,10 +140,10 @@ cmd /c "set VSINSTALLDIR=&& set VCINSTALLDIR=&& set VCToolsInstallDir=&& set CAR
 
 ## 贡献
 
-见 `CONTRIBUTING.md` 与 `CODE_OF_CONDUCT.md`。安全问题的上报流程见 `SECURITY.md`。
+见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。扩展格式与注入适配器见 [docs/ADDING_FORMATS.md](docs/ADDING_FORMATS.md)；API 签名见 [docs/api.md](docs/api.md)，能力清单见 [docs/capabilities.md](docs/capabilities.md)，常见问题见 [docs/faq.md](docs/faq.md)。安全问题的上报流程见 [SECURITY.md](SECURITY.md)。
 
 ## License
 
-Apache-2.0. See `LICENSE` and `NOTICE`.
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 [`CogarithAdapter`]: https://docs.rs/cogarith-open/latest/cogarith_open/trait.CogarithAdapter.html
