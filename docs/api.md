@@ -20,6 +20,12 @@ Column meanings: **Feature** = the Cargo feature required for the item to exist 
 | `Loader` | `pub struct Loader` (opaque) | always | see methods below |
 | `LoaderBuilder` | `pub struct LoaderBuilder` (opaque) | always | see methods below |
 | `HuggingFaceTokenizer` | `pub struct HuggingFaceTokenizer` | `tokenizer` | `from_file(path: impl AsRef<Path>) -> Result<Self, LoadError>`; implements `Tokenizer` |
+| `PermissionRequest` | `pub struct PermissionRequest { tool_name: String, args: serde_json::Value, risk_level: RiskLevel }` | always | `new(tool_name, args, risk_level)`; args are pass-through only |
+| `PermissionDecision` | `pub struct PermissionDecision { action: Action, reason_code: ReasonCode, message: String }` | always | `from_reason`, `with_message`, `allow`, `is_consistent` |
+| `Action` | `pub enum Action { Allow, Confirm, Deny }` | always | `as_str(self) -> &'static str` |
+| `ReasonCode` | `pub enum ReasonCode { Allowed, MissingScope, HighRiskRequiresConfirm, PolicyDenied, UnknownTool }` — **closed, v1 frozen** | always | `as_str`, `action`, `default_message`; adding a variant bumps `CONTRACT_VERSION` |
+| `RiskLevel` | `pub enum RiskLevel { Low, Medium, High }` | always | `as_str(self) -> &'static str` |
+| `CONTRACT_VERSION` | `pub const CONTRACT_VERSION: u32 = 1` | always | version of the closed reason-code contract |
 
 ## Traits
 
@@ -51,8 +57,14 @@ Column meanings: **Feature** = the Cargo feature required for the item to exist 
 | `Device` | `pub use candle_core::Device` | always | candle device (`Device::Cpu`, …) |
 | `Tensor` | `pub use candle_core::Tensor` | always | candle tensor handle |
 
+## Published contracts
+
+- [Tool catalog (`TOOL_CATALOG.generated.json`)](TOOL_CATALOG.generated.json) — authoritative tool list generated from the `Tool` enum; 26 tools (24 primitives + 1 meta + 1 dynamic). Do not hand-write tool counts.
+- [Permission contract v1](PERMISSION_CONTRACT.md) — public request/decision shapes and the closed reason-code vocabulary; the judgement algorithm stays private.
+
 ## Notes
 
 - `forward` contract: input `[batch, seq]`, output `[batch, vocab]` for the last position only — matching candle's Llama implementations; `generate_tokens` assumes the same shape.
 - Adapter and backend error text is opaque by contract: short category codes built with `LoadError::adapter` / `LoadError::backend`, never tensor names, layout indices or structural terms.
 - See [capabilities.md](capabilities.md) for what the crate intentionally does **not** do, and [faq.md](faq.md) for common questions.
+- Permission contract: [PERMISSION_CONTRACT.md](PERMISSION_CONTRACT.md) — public input/output shapes and the closed, version-locked reason-code vocabulary. The judgement algorithm stays private.

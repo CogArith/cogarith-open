@@ -6,7 +6,9 @@
 //! - [`ModelLoader`] implementations load GGUF and SafeTensors artifacts natively;
 //! - [`CogarithAdapter`] is the injection point for the `.cogarith` container,
 //!   whose parser is **not** part of this crate;
-//! - [`LoaderBuilder`] wires the pieces together.
+//! - [`LoaderBuilder`] wires the pieces together;
+//! - [`permission`] defines the public permission-request/decision contract with a
+//!   closed, version-locked reason-code vocabulary (the decision algorithm is private).
 //!
 //! # Why the `.cogarith` parser lives outside
 //!
@@ -57,6 +59,7 @@ pub mod backend;
 pub mod error;
 pub mod format;
 pub mod loader;
+pub mod permission;
 pub mod tokenizer;
 
 pub use error::{InferenceError, LoadError};
@@ -64,6 +67,9 @@ pub use format::{detect_format, ModelFormat};
 #[cfg(feature = "inspection")]
 pub use loader::VarBuilderLike;
 pub use loader::{CogarithAdapter, LoadedModel, Loader, LoaderBuilder, ModelLoader};
+pub use permission::{
+    Action, PermissionDecision, PermissionRequest, ReasonCode, RiskLevel, CONTRACT_VERSION,
+};
 #[cfg(feature = "tokenizer")]
 pub use tokenizer::HuggingFaceTokenizer;
 pub use tokenizer::Tokenizer;

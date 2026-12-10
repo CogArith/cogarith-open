@@ -1,5 +1,13 @@
 # cogarith-open
 
+> **定位 / Positioning**：COGARITH 是**生态入口**——专家集群、技能市场、权重库都在这个接入层之后，而不只是一个模型加载器。开源层负责**极致接入**（格式识别、加载、工具 schema、权限契约、成本记账）；**核心计算与调度在 NDA SDK**（私有 `cogarith-core`）。这是有意设计的边界，不是缺失功能。
+>
+> **Positioning (EN)**: COGARITH is an **ecosystem entry point** — expert clusters, skill market and weight library sit behind this layer — not merely a model loader. The open-source layer owns **maximal integration** (format detection, loading, tool schema, permission contract, cost accounting); the **compute and scheduling core lives in the NDA SDK** (private `cogarith-core`). This is a deliberate boundary, not a missing feature.
+
+> **公开契约 / Published contracts**（接入前请先读这两份）：
+> - [Tool catalog · 26 tools (generated)](docs/TOOL_CATALOG.generated.json) — 工具权威清单，由 `Tool` 枚举自动生成；数字以该文件为准，禁止手写。
+> - [Permission contract v1](docs/PERMISSION_CONTRACT.md) — 请求/判定形状 + 封闭原因码；判定算法留在私有侧。
+
 > **TL;DR** — A public Apache-2.0 loading layer that gives one interface to detect and load GGUF, SafeTensors and `.cogarith` artifacts and dispatch them to backends. Use it when you need a small, auditable loading surface; it never sees the private container's bytes, because format detection for that container is delegated to an injected adapter whose `probe` returns only `bool`. It is not a sandbox, not a trust or signature layer, and not independently audited.
 
 Unified loading interface for three local model containers:
@@ -35,6 +43,7 @@ native backends. The `.cogarith` container is handled by an application-supplied
 - `VarBuilderLike`：面向工具/巡检的只读张量视图，仅在 `inspection` feature 下存在。
 - `Tokenizer` / `HuggingFaceTokenizer`：文本与 token id 互转；HuggingFace 实现由 `tokenizer` feature 提供。
 - `LoadError` / `InferenceError`：结构化错误。
+- `PermissionRequest` / `PermissionDecision` / `ReasonCode`：公开权限契约——只定义输入/输出形状与**封闭原因码**（v1 锁定，新增必须升 `CONTRACT_VERSION`），判定算法在私有侧。契约本身不读策略、不做判定。
 
 `forward` 的契约固定为：输入 `[batch, seq]`，输出 `[batch, vocab]`（仅最后一个位置）。这是 candle 的 Llama 实现本身的行为，`generate_tokens` 也依赖它。
 

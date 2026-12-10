@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "authoritativeSource": "crates/cogarith-app/src/agent_tools.rs#Tool",
+  "generator": "tools/gen_public_tool_schema.py",
+  "totalTools": 26,
+  "builtInPrimitives": 24,
+  "metaTools": 1,
+  "dynamicTools": 1,
+  "tools": [
+    {
+      "variant": "SelfCheck",
+      "name": "self_check",
+      "kind": "primitive"
+    },
+    {
+      "variant": "ListFiles",
+      "name": "list_files",
+      "kind": "primitive"
+    },
+    {
+      "variant": "ReadFile",
+      "name": "read_file",
+      "kind": "primitive"
+    },
+    {
+      "variant": "SearchCode",
+      "name": "search_code",
+      "kind": "primitive"
+    },
+    {
+      "variant": "WriteFile",
+      "name": "write_file",
+      "kind": "primitive"
+    },
+    {
+      "variant": "EditFile",
+      "name": "edit_file",
+      "kind": "primitive"
+    },
+    {
+      "variant": "DeleteFile",
+      "name": "delete_file",
+      "kind": "primitive"
+    },
+    {
+      "variant": "ExecuteCommand",
+      "name": "execute_command",
+      "kind": "primitive"
+    },
+    {
+      "variant": "RunTests",
+      "name": "run_tests",
+      "kind": "primitive"
+    },
+    {
+      "variant": "DelegateTasks",
+      "name": "delegate_tasks",
+      "kind": "primitive"
+    },
+    {
+      "variant": "UpdatePlan",
+      "name": "update_plan",
+      "kind": "primitive"
+    },
+    {
+      "variant": "RecallMemory",
+      "name": "recall_memory",
+      "kind": "primitive"
+    },
+    {
+      "variant": "ReadMemory",
+      "name": "read_memory",
+      "kind": "primitive"
+    },
+    {
+      "variant": "SearchHistory",
+      "name": "search_history",
+      "kind": "primitive"
+    },
+    {
+      "variant": "ReadHistoryMessage",
+      "name": "read_history_message",
+      "kind": "primitive"
+    },
+    {
+      "variant": "SearchDocs",
+      "name": "search_docs",
+      "kind": "primitive"
+    },
+    {
+      "variant": "EvidenceInventory",
+      "name": "evidence_inventory",
+      "kind": "primitive"
+    },
+    {
+      "variant": "EvidenceRead",
+      "name": "evidence_read",
+      "kind": "primitive"
+    },
+    {
+      "variant": "AnalyzeWorkspace",
+      "name": "analyze_workspace",
+      "kind": "primitive"
+    },
+    {
+      "variant": "CreateDocumentPackage",
+      "name": "create_document_package",
+      "kind": "primitive"
+    },
+    {
+      "variant": "WebFetch",
+      "name": "web_fetch",
+      "kind": "primitive"
+    },
+    {
+      "variant": "Calc",
+      "name": "calc",
+      "kind": "primitive"
+    },
+    {
+      "variant": "ExtractTextFromImage",
+      "name": "extract_text_from_image",
+      "kind": "primitive"
+    },
+    {
+      "variant": "ExtractInvoiceData",
+      "name": "extract_invoice_data",
+      "kind": "primitive"
+    },
+    {
+      "variant": "ExternalMcp",
+      "name": "external_mcp",
+      "kind": "dynamic"
+    },
+    {
+      "variant": "GetToolSchema",
+      "name": "get_tool_schema",
+      "kind": "meta"
+    }
+  ],
+  "sourceSha256": "4ecb4516ea3fdb29bb3e6b8e34b82bfc0c9d9f9685598a6fe2857bef7ca3780c"
+}
