@@ -1,36 +1,35 @@
 # cogarith-open v0.1.0 发布清单
 
-> 2026-11-04。状态：**占位符已填，等待真实仓库地址**。
+> 2026-11-04。状态：**占位符已填，仓库地址已确认为真实 org**。
 > 本文档是「建好仓库之后要做的事」，不是「发布计划」。
 
 ---
 
-## 一、当前状态：占位符
+## 一、当前状态：已填真实地址
 
 | # | 值 | 当前内容 | 状态 |
 |---|---|---|---|
-| 1 | 仓库 URL | `https://github.com/your-org/cogarith-open` | ⏳ 占位，需换成真实 org |
+| 1 | 仓库 URL | `https://github.com/CogArith/cogarith-open` | ✅ 已填真实 org |
 | 2 | 安全邮箱 | `security@cogarith.com` | ✅ 已填 |
 
 之前这两个位置用的是 RFC 2606 保留域名 `example.invalid` 与 mDNS 后缀
-`cogarith.local`（都故意不可用）。现在换成了**显眼的 GitHub 占位**：`your-org`
-一眼就能看出没填，比一个看起来像真的假地址安全——`cargo publish` 会把
-`repository` 发到 crates.io，且**发布后无法修改**，只能发 `0.1.1` 补救。
+`cogarith.local`（都故意不可用），随后换成显眼的 GitHub 占位，现已替换为真实 org `CogArith`。
+`repository` 会随 `cargo publish` 发到 crates.io，且**发布后无法修改**，只能发 `0.1.1` 补救。
 
-### 1.1 建好仓库后要替换的位置（全清单）
+### 1.1 已替换的位置（全清单）
 
 | 文件 | 行 | 当前内容 |
 |---|---|---|
-| `Cargo.toml` | 13 | `repository = "https://github.com/your-org/cogarith-open"` |
-| `CHANGELOG.md` | 59 | `[Unreleased]: https://github.com/your-org/cogarith-open/compare/v0.1.0...HEAD` |
-| `CHANGELOG.md` | 60 | `[0.1.0]: https://github.com/your-org/cogarith-open/releases/tag/v0.1.0` |
-| `.github/ISSUE_TEMPLATE/config.yml` | 4 | `url: .../your-org/cogarith-open/security/policy` |
-| `.github/ISSUE_TEMPLATE/config.yml` | 7 | `url: .../your-org/cogarith-open/discussions` |
+| `Cargo.toml` | 12 | `repository = "https://github.com/CogArith/cogarith-open"` |
+| `CHANGELOG.md` | 74 | `[Unreleased]: https://github.com/CogArith/cogarith-open/compare/v0.1.0...HEAD` |
+| `CHANGELOG.md` | 75 | `[0.1.0]: https://github.com/CogArith/cogarith-open/releases/tag/v0.1.0` |
+| `.github/ISSUE_TEMPLATE/config.yml` | 4 | `url: .../CogArith/cogarith-open/security/policy` |
+| `.github/ISSUE_TEMPLATE/config.yml` | 7 | `url: .../CogArith/cogarith-open/discussions` |
 
 **验收命令**（必须零命中）：
 
 ```powershell
-Select-String -Path Cargo.toml,CHANGELOG.md,.github/ISSUE_TEMPLATE/config.yml -Pattern 'your-org'
+Select-String -Path Cargo.toml,CHANGELOG.md,.github/ISSUE_TEMPLATE/config.yml -Pattern 'your[-]org'
 ```
 
 ### 1.2 git remote
@@ -39,7 +38,7 @@ Select-String -Path Cargo.toml,CHANGELOG.md,.github/ISSUE_TEMPLATE/config.yml -P
 
 ```powershell
 cd cogarith-open
-git remote add origin https://github.com/<real-org>/cogarith-open.git
+git remote add origin https://github.com/CogArith/cogarith-open.git
 git push -u origin main
 git push origin v0.1.0
 ```
@@ -75,7 +74,7 @@ rust-version = 1.82
 
 | 顺序 | 动作 | 验收 |
 |---|---|---|
-| 1 | 替换 5 处 `your-org` | 1.1 的验收命令零命中 |
+| 1 | 替换占位符为真实 org（`CogArith`） | 1.1 的验收命令零命中 |
 | 2 | `git remote add origin` + `git push -u origin main` | GitHub 上能看到 29 个打包文件对应的源码 |
 | 3 | `cargo publish --dry-run` | exit 0；打包 29 文件；无 warning |
 | 4 | `cargo package --list` | 包含 `LICENSE` / `NOTICE` / `README.md` / `CHANGELOG.md` / `SECURITY.md` / `CONTRIBUTING.md` / `CODE_OF_CONDUCT.md` |
@@ -123,4 +122,4 @@ error: attempting to make an HTTP request, but --offline was specified
 核对两遍。
 
 如果发现填错，唯一补救是发布 `0.1.1` 并在 CHANGELOG 里说明——这也是为什么第 1 步的
-`your-org` 零命中验收不能跳过。
+占位符零命中验收不能跳过。

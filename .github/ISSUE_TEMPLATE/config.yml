@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security vulnerability
-    url: https://github.com/your-org/cogarith-open/security/policy
+    url: https://github.com/CogArith/cogarith-open/security/policy
     about: Do not open a public issue for a vulnerability. Follow SECURITY.md and report privately.
   - name: Question or usage help
-    url: https://github.com/your-org/cogarith-open/discussions
+    url: https://github.com/CogArith/cogarith-open/discussions
     about: Ask about integration, adapters or supported formats here.

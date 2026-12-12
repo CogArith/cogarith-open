@@ -71,5 +71,5 @@ Initial release candidate.
 - No sandboxing of untrusted artifacts beyond format validation.
 - `.cogarith` support requires an application-supplied `CogarithAdapter`.
 
-[Unreleased]: https://github.com/your-org/cogarith-open/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/your-org/cogarith-open/releases/tag/v0.1.0
+[Unreleased]: https://github.com/CogArith/cogarith-open/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/CogArith/cogarith-open/releases/tag/v0.1.0

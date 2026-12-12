@@ -6,11 +6,10 @@ rust-version = "1.82"
 license = "Apache-2.0"
 description = "Unified model loading interface for .cogarith, GGUF and SafeTensors artifacts"
 # --- 发布前必填 ---
-# `repository` 当前是 GitHub 占位（`your-org`）。仓库建好后必须换成真实地址：
+# `repository` 指向真实 GitHub 仓库地址，务必与仓库一致：
 # 这个值会随 `cargo publish` 发到 crates.io，且发布后无法修改。
-# 故意不编一个“看起来像真的”URL —— 显眼的占位符比可信的假地址安全。
 # `homepage` / `documentation` 留空：documentation 由 docs.rs 自动生成。
-repository = "https://github.com/your-org/cogarith-open"
+repository = "https://github.com/CogArith/cogarith-open"
 authors = ["COGARITH contributors"]
 keywords = ["llm", "gguf", "safetensors", "inference"]
 # crates.io 只接受官方分类名。当前值均为官方枚举内合法项：
