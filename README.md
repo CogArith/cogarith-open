@@ -8,6 +8,12 @@
 > - [Tool catalog · 26 tools (generated)](docs/TOOL_CATALOG.generated.json) — 工具权威清单，由 `Tool` 枚举自动生成；数字以该文件为准，禁止手写。
 > - [Permission contract v1](docs/PERMISSION_CONTRACT.md) — 请求/判定形状 + 封闭原因码；判定算法留在私有侧。
 
+> **安全与合规 / Security & Compliance**：
+> - **免责摘要（中）**：COGARITH 是中立技术提供者，是"铁锹"不是"矿主"；不提供、不代理任何第三方 API Key，不组织蒸馏，用户行为与数据留在自己的私有空间，后果自负。
+> - **Disclaimer (EN)**: COGARITH is a neutral technology provider — a "shovel", not a "mine owner"; it provides and proxies no third-party API key, orchestrates no distillation, and leaves user actions and data in the user's own private space, with consequences borne by the user.
+> - [Security guardrail (bilingual)](docs/SECURITY_GUARDRAIL.md) — 工具中立性、四重免责与威胁模型。
+> - [Application standard v2.0 (bilingual)](docs/APPLICATION_STANDARD.md) — 准入标准、运行时授权、审计、数据治理与红队要求。
+
 > **TL;DR** — A public Apache-2.0 loading layer that gives one interface to detect and load GGUF, SafeTensors and `.cogarith` artifacts and dispatch them to backends. Use it when you need a small, auditable loading surface; it never sees the private container's bytes, because format detection for that container is delegated to an injected adapter whose `probe` returns only `bool`. It is not a sandbox, not a trust or signature layer, and not independently audited.
 
 Unified loading interface for three local model containers:
