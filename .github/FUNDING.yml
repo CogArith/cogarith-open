@@ -1,0 +1,6 @@
+# GitHub renders a Sponsor button from this file.
+#
+# The entry below becomes active once the CogArith organisation has GitHub
+# Sponsors enabled. Until then GitHub silently shows no button, which is the
+# intended state: there is no funding pool and no promise of payment.
+github: [CogArith]

@@ -60,11 +60,26 @@ cargo fmt --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-features
 cargo build --no-default-features
+cargo test --no-default-features
 cargo doc --no-deps
 ```
 
-All five must pass. Do not silence a lint with `#[allow(...)]` unless the lint is
+All six must pass. Do not silence a lint with `#[allow(...)]` unless the lint is
 a demonstrable false positive; explain the reason in the PR description.
+
+### Benchmarks are required for performance changes
+
+A change that claims to make loading, detection or decoding faster or smaller
+must include a before/after measurement in the PR, filled into the Benchmark
+section of the pull request template. Without numbers there is nothing to review,
+so the pull request is returned rather than merged on trust.
+
+Requirements for the measurement:
+
+- same input, same machine, same command for both sides;
+- state the sample size (`n` runs) or say "single run" plainly;
+- report the metric you actually changed (wall time, peak RSS, file bytes read);
+- do not mix a performance change with a refactor in one PR.
 
 Tests use synthetic data and temporary directories only. Never commit model
 weights, tokenizer files, credentials, or fixtures taken from a private
@@ -155,6 +170,7 @@ with `--signoff`.
 Review expectations:
 
 - Behaviour changes need a test that fails before the change.
+- Performance changes need the before/after numbers from the PR template.
 - Public items need rustdoc, because the crate is built with
   `#![warn(missing_docs)]`.
 - New dependencies need a justification in the PR. Prefer the existing candle,

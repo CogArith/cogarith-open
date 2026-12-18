@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
@@ -93,12 +94,18 @@ jobs:
           # 第一个写 README 写 "life" 的贡献者就会被误报。
           # 必须排除工作流自身：否则词表会命中自己，
           # 扫描器永远报错或永远假阳性——这正是上一版的隐弊。
+          findings="${RUNNER_TEMP}/leak-findings.txt"
           if grep -rniwF -f "$terms" \
               --exclude-dir=.git \
               --exclude-dir=target \
               --exclude=ci.yml \
-              .; then
-            echo "::error::private terminology found in the open-source crate"
+              . > "$findings"; then
+            count="$(wc -l < "$findings")"
+            echo "::error::${count} line(s) match the deny-list. A hit means the line contains either a public term from the word list, or an architecture term that does not belong in this repository."
+            echo "::group::Matches (file:line:text)"
+            sed 's/^/  /' "$findings"
+            echo "::endgroup::"
+            echo "::notice::If a hit is an unrelated use of an ordinary English word, rephrase the sentence. Do not weaken the scan."
             exit 1
           fi
           echo "no private terminology found"
@@ -158,5 +165,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: cargo package --list
         run: cargo package --list --allow-dirty
+      # `cargo publish --dry-run` resolves the crates.io index over the network.
+      # On a fork's pull request that turns a green build red for a reason the
+      # contributor cannot fix: index rate limits, blocked egress, or a transient
+      # TLS failure. Keep it on push and on a manual run, where a maintainer is
+      # watching the result.
       - name: cargo publish --dry-run
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: cargo publish --dry-run --allow-dirty

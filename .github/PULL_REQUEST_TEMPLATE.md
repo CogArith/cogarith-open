@@ -11,6 +11,25 @@
 - [ ] Breaking change to the public API
 - [ ] Documentation only
 - [ ] Build, CI or packaging
+- [ ] Performance (a benchmark was run; fill in the next section)
+
+## Benchmark (performance changes only)
+
+<!--
+Fill this in when the last box above is ticked. A performance claim without
+numbers is not reviewable, so the PR is returned rather than merged on trust.
+Report wall time or RSS for the same input, same machine, before and after.
+-->
+
+| Metric | Before | After | Delta |
+|---|---|---|---|
+| e.g. load time, ms | | | |
+| e.g. peak RSS, MiB | | | |
+
+- Machine / OS:
+- Command used: `<exact command>`
+- Sample size (`n` runs, or "single run"):
+- [ ] Method was unchanged between the two runs (no hidden tuning, no warmed cache on one side only)
 
 ## Open-source boundary
 
@@ -23,15 +42,18 @@ boundary belong in the private layer, not here.
 
 ## How it was verified
 
-<!-- Commands you ran, and what you observed. -->
+<!-- Commands you ran, and what you observed. Paste the result lines. -->
 
 ```text
 cargo fmt --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-features
 cargo build --no-default-features
+cargo test --no-default-features
 cargo doc --no-deps
 ```
+
+If a command could not run, say which one and why instead of leaving it blank.
 
 ## Tests
 
@@ -48,6 +70,8 @@ cargo doc --no-deps
 ## Risk and rollback
 
 <!-- What could break for integrators, and how to revert if it does. -->
+
+- [ ] This change is revertible on its own (no follow-up commit is required to undo it).
 
 ## Sign-off
 
