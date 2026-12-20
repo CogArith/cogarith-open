@@ -38,19 +38,11 @@ native backends. The `.cogarith` container is handled by an application-supplied
 4. **无网络、无遥测。** 本 crate 不下载模型、不访问网络、不上报任何数据。
 5. **许可证为 Apache-2.0。** 见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
 
-## 省 token 的本地优先路线——不在本 crate 内
+## 生态上下文——不在本 crate 内
 
-COGARITH 平台（私有运行时）解决的核心问题是 **local-first routing + token saving**：端侧小模型能做的就在本地做完，只有本地做不了的复杂任务才回退云端大模型。这一段是**生态上下文**，不是 `cogarith-open` 的功能——本 crate 只做格式识别与加载分派，不做路由、不做压缩、不记账。
+COGARITH 平台在开源加载层之外还有私有运行时。它在设备端提供**本地优先**的推理与资源优化：能在端侧完成的任务尽量在本地完成，云端只处理剩余部分；同时通过隐私友好的方式减少上传的数据量。这些能力属于 COGARITH 平台，不属于 `cogarith-open`，本文档不描述其实现。
 
-私有运行时里已验证存在的机制（只描述能力，不涉及实现细节）：
-
-- **本地优先路由**：按任务复杂度决定走本地还是云端；本地模型未就绪时不选本地；云端兜底前先跑本地，超时可配置。
-- **上下文压缩 / 精简**：发送云端前只发压缩后的最小上下文，而非整段会话历史。
-- **省 token 记账**：统计本地直接处理、发云前压缩、缓存复用三类节省，供用户面板查看。
-- **披露策略**：远端调用默认只带最小必要信息，不携带工作区路径。
-- **成本可算**：按官方基准价估算；查不到价就标为未知，不猜价。
-
-分工与定价策略（同样属于平台侧，不是本 crate 的 API）：0.6B / 1B 免费，2B 0.05×、4B 0.08×、9B 0.1×，随官方报价同步——倍率表与现状（含 MiniCPM5-2B 审计 NO-GO、9B 基座存在）见 [docs/MODEL_TIER_PRICING.md](docs/MODEL_TIER_PRICING.md)。本文档只说明"平台有这套路线"，不把平台能力写成本 crate 的能力。
+本 crate 只做格式识别与加载分派，这是开源层完整的职责范围。
 
 ## 开发者搜索关键词（本 crate 已真实具备的能力）
 
@@ -66,7 +58,7 @@ COGARITH 平台（私有运行时）解决的核心问题是 **local-first routi
 | opaque error, error handling, structured errors | `LoadError` / `InferenceError` 结构化错误码；adapter/backend 错误文本按契约不透明 |
 | optional feature, feature-gated inspection, dead-code elimination | `inspection` 默认关闭；`default-features = false` 得到只做格式探测的精简构建 |
 
-> 注意：本 crate **不**包含本地路由、上下文压缩、成本记账、模型定价。这些在私有运行时里；任何把本 crate 说成"省 token 框架"的说法都不准确。
+> 注意：本 crate **不**包含平台侧的推理优化与计费能力；这些属于 COGARITH 平台，不在本仓库的说明范围内。
 
 ## 公开 API 概览
 

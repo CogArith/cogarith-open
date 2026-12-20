@@ -60,16 +60,12 @@ Default features are `gguf`, `safetensors` and `tokenizer`. The `inspection` fea
 
 See `Cargo.toml` and [README.md](../README.md).
 
-## Does `cogarith-open` do local-first routing or save cloud tokens?
+## Does `cogarith-open` do routing or token saving?
 
-No. This crate is only the loading layer: it detects the container format, dispatches to a backend and returns an executable model. Local-first routing, context compression, token-savings accounting and cost estimation belong to the private runtime, not to this crate.
+No. This crate is only the loading layer: it detects the container format, dispatches to a backend and returns an executable model. CogArith's local-first and token-saving capabilities belong to the COGARITH platform, not to this crate, and their implementation is not described here.
 
-The platform does implement those mechanisms: routing between local small models and cloud by task complexity, a local attempt with a configurable timeout before cloud fallback, context compression before a cloud call, savings accounting, a minimal-disclosure policy for remote calls, and cost estimation from a price table. See "本地优先路线" in the README for the boundary. Do not describe this crate as a token-saving framework.
+Do not describe this crate as a token-saving framework.
 
-## Is the 9B pipeline cheaper than the official DeepSeek price?
+## Does this crate ship pricing or CI/CD add-ons?
 
-Model tier pricing is a COGARITH platform policy, not a feature of this crate. The rate schedule (how each tier's price relates to the official upstream price) is documented in the platform pricing note and is synced from the official quote. This crate carries no pricing table and makes no price claim.
-
-## Is MiniCPM5-2B available right now?
-
-The 2B tier is a platform tier with a rate claim, but the 2026-11-23 artifact audit recorded MiniCPM5-2B as **NO-GO** at that time: no 2B base and no 2B LoRA adapter existed on the training host. Do not treat the 2B tier as shipped until a later audit shows the base, adapter and artifact are present and verified.
+No. Pricing, tier policies and any operational tooling are platform-side concerns outside this repository. This crate carries no pricing table and makes no price or performance claims.
