@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `LoaderBuilder::with_safetensors_config` (and
+  `SafeTensorsLoader::with_config`) to pass an authoritative `config.json` for
+  a SafeTensors checkpoint. Previously discovery was implicit only — a
+  checkpoint whose config lived elsewhere had no way to name it. An explicit
+  path skips discovery, and a missing explicit file fails the load rather than
+  silently using a sibling config with a different architecture.
+
 ### Changed
 
 - `VarBuilderLike` and `CogarithAdapter::load_var_builder` are now behind the

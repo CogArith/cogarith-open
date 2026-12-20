@@ -8,6 +8,8 @@
 
 **Does not:** download a model, choose a model for the caller, or add a backend the caller has not built in. `ModelFormat` is `#[non_exhaustive]`; the crate does not promise a fixed, closed set of formats to match on.
 
+SafeTensors carries no architecture description, so the backend needs a `config.json`. It looks for `<dir>/config.json`, then `<stem>.config.json`. When the caller knows the right file, `LoaderBuilder::with_safetensors_config` names it explicitly; that path is authoritative, discovery is skipped, and a missing file is a `MalformedFile` error rather than a silent fallback to a sibling config with a different architecture.
+
 Source: `src/lib.rs`, `src/format.rs`, `src/loader.rs`.
 
 ## 2. Injected adapter boundary (`probe` → `bool`)

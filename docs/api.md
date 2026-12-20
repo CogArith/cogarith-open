@@ -47,6 +47,7 @@ Column meanings: **Feature** = the Cargo feature required for the item to exist 
 | `LoaderBuilder::new` | `pub fn new() -> Self` | always | empty builder |
 | `LoaderBuilder::with_cogarith_adapter` | `pub fn with_cogarith_adapter(self, adapter: Box<dyn CogarithAdapter>) -> Self` | always | registers the `.cogarith` adapter |
 | `LoaderBuilder::with_tokenizer` | `pub fn with_tokenizer(self, tokenizer: Arc<dyn Tokenizer>) -> Self` | always | attaches a tokenizer, enabling `LoadedModel::generate` |
+| `LoaderBuilder::with_safetensors_config` | `pub fn with_safetensors_config(self, config_path: impl Into<PathBuf>) -> Self` | always (effective with `safetensors`) | sets an authoritative `config.json` for the SafeTensors backend; discovery is skipped and a missing file fails the load |
 | `LoaderBuilder::build` | `pub fn build(self) -> Loader` | always | finished `Loader` |
 
 ## Re-exports
@@ -65,6 +66,7 @@ Column meanings: **Feature** = the Cargo feature required for the item to exist 
 ## Notes
 
 - `forward` contract: input `[batch, seq]`, output `[batch, vocab]` for the last position only — matching candle's Llama implementations; `generate_tokens` assumes the same shape.
+- SafeTensors config resolution: an explicit `with_safetensors_config` path is authoritative; without one the backend looks for `<dir>/config.json`, then `<stem>.config.json`. An explicit path that does not exist is a `MalformedFile` error — it never falls back to a discovered file.
 - Adapter and backend error text is opaque by contract: short category codes built with `LoadError::adapter` / `LoadError::backend`, never tensor names, layout indices or structural terms.
 - See [capabilities.md](capabilities.md) for what the crate intentionally does **not** do, and [faq.md](faq.md) for common questions.
 - Permission contract: [PERMISSION_CONTRACT.md](PERMISSION_CONTRACT.md) — public input/output shapes and the closed, version-locked reason-code vocabulary. The judgement algorithm stays private.

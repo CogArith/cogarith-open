@@ -24,14 +24,36 @@ use crate::{
 /// A SafeTensors file carries no architecture description, so the loader looks
 /// for a HuggingFace `config.json` next to it: `<dir>/config.json` first, then
 /// `<stem>.config.json`.
+///
+/// That discovery is a convenience, not a contract: when a caller knows which
+/// config belongs to the checkpoint, it should pass it explicitly with
+/// [`SafeTensorsLoader::with_config`]. An explicit path is authoritative — if it
+/// is missing or unreadable the load fails instead of silently falling back to
+/// a discovered file, because a wrong architecture that happens to parse is
+/// worse than a clear error.
 pub struct SafeTensorsLoader {
     tokenizer: Option<Arc<dyn Tokenizer>>,
+    /// Explicit config path; overrides sibling discovery when set.
+    config_path: Option<PathBuf>,
 }
 
 impl SafeTensorsLoader {
     /// Create a loader, optionally attaching a tokenizer for `generate`.
     pub fn new(tokenizer: Option<Arc<dyn Tokenizer>>) -> Self {
-        Self { tokenizer }
+        Self {
+            tokenizer,
+            config_path: None,
+        }
+    }
+
+    /// Use an explicit `config.json` instead of discovering a sibling file.
+    ///
+    /// The path is authoritative: no sibling discovery runs afterwards, so a
+    /// checkpoint whose real config lives elsewhere cannot silently pick up an
+    /// unrelated `config.json` that happens to sit next to it.
+    pub fn with_config(mut self, config_path: impl Into<PathBuf>) -> Self {
+        self.config_path = Some(config_path.into());
+        self
     }
 }
 
@@ -41,12 +63,29 @@ impl ModelLoader for SafeTensorsLoader {
     }
 
     fn load(&self, path: &Path, device: &Device) -> Result<Box<dyn LoadedModel>, LoadError> {
-        let config_path = config_path_for(path).ok_or_else(|| {
-            LoadError::malformed(
-                ModelFormat::SafeTensors,
-                "no config.json next to the checkpoint (looked for config.json and <stem>.config.json)",
-            )
-        })?;
+        let config_path = match &self.config_path {
+            Some(explicit) => {
+                // Fail hard rather than fall back: an explicit path that does not
+                // exist means the caller's assumption is wrong, and guessing a
+                // different config could load the wrong architecture.
+                if !explicit.is_file() {
+                    return Err(LoadError::malformed(
+                        ModelFormat::SafeTensors,
+                        format!(
+                            "explicit config path does not exist: {}",
+                            explicit.display()
+                        ),
+                    ));
+                }
+                explicit.clone()
+            }
+            None => config_path_for(path).ok_or_else(|| {
+                LoadError::malformed(
+                    ModelFormat::SafeTensors,
+                    "no config.json next to the checkpoint (looked for config.json and <stem>.config.json)",
+                )
+            })?,
+        };
 
         let config_bytes = std::fs::read(&config_path)?;
         let config: LlamaConfig = serde_json::from_slice(&config_bytes).map_err(|error| {
@@ -256,5 +295,119 @@ impl LoadedModel for SafeTensorsModel {
 
     fn tokenizer(&self) -> Option<Arc<dyn Tokenizer>> {
         self.tokenizer.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use candle_core::Device;
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let dir = std::env::temp_dir().join(format!("cogarith_st_{tag}_{nanos}"));
+        fs::create_dir_all(&dir).expect("create temp dir");
+        dir
+    }
+
+    /// A checkpoint file with a plausible SafeTensors header, enough for
+    /// `detect_dtype` to run. The weights are never read because the config
+    /// check fails first in the cases under test.
+    fn fake_checkpoint(dir: &Path) -> PathBuf {
+        let header = br#"{"w":{"dtype":"F32","shape":[1],"data_offsets":[0,4]}}"#;
+        let mut bytes = (header.len() as u64).to_le_bytes().to_vec();
+        bytes.extend_from_slice(header);
+        bytes.extend_from_slice(&[0u8; 4]);
+        let path = dir.join("model.safetensors");
+        fs::write(&path, &bytes).expect("write checkpoint");
+        path
+    }
+
+    #[test]
+    fn discovery_prefers_plain_config_json() {
+        let dir = temp_dir("plain");
+        let checkpoint = fake_checkpoint(&dir);
+        fs::write(dir.join("config.json"), b"{}").unwrap();
+        fs::write(dir.join("model.config.json"), b"{}").unwrap();
+
+        let found = config_path_for(&checkpoint).expect("config discovered");
+        assert_eq!(found, dir.join("config.json"));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn discovery_falls_back_to_stem_named_config() {
+        let dir = temp_dir("stem");
+        let checkpoint = fake_checkpoint(&dir);
+        fs::write(dir.join("model.config.json"), b"{}").unwrap();
+
+        let found = config_path_for(&checkpoint).expect("stem config discovered");
+        assert_eq!(found, dir.join("model.config.json"));
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn discovery_reports_nothing_when_no_config_is_present() {
+        let dir = temp_dir("none");
+        let checkpoint = fake_checkpoint(&dir);
+        assert!(config_path_for(&checkpoint).is_none());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    /// The point of the explicit path: it is authoritative, so a missing file
+    /// fails the load instead of silently using whatever sits next to the
+    /// checkpoint.
+    #[test]
+    fn explicit_config_that_is_missing_fails_instead_of_falling_back() {
+        let dir = temp_dir("explicit_missing");
+        let checkpoint = fake_checkpoint(&dir);
+        // A valid-looking sibling exists; it must NOT be used.
+        fs::write(dir.join("config.json"), b"{}").unwrap();
+
+        let loader = SafeTensorsLoader::new(None).with_config(dir.join("does-not-exist.json"));
+        let error = loader
+            .load(&checkpoint, &Device::Cpu)
+            .err()
+            .expect("load must fail");
+        let text = error.to_string();
+        assert!(
+            text.contains("explicit config path does not exist"),
+            "unexpected error: {text}"
+        );
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    /// An explicit path that exists is used even when a sibling config is also
+    /// present, and its contents decide the architecture.
+    #[test]
+    fn explicit_config_wins_over_discovered_sibling() {
+        let dir = temp_dir("explicit_wins");
+        let checkpoint = fake_checkpoint(&dir);
+        // Sibling is invalid JSON; the explicit file is valid JSON but not a
+        // Llama config, so the error must mention the explicit path.
+        fs::write(dir.join("config.json"), b"not json at all").unwrap();
+        let explicit = dir.join("chosen.json");
+        fs::write(&explicit, b"{\"hidden_size\": 8}").unwrap();
+
+        let loader = SafeTensorsLoader::new(None).with_config(&explicit);
+        let error = loader
+            .load(&checkpoint, &Device::Cpu)
+            .err()
+            .expect("load must fail on incomplete config");
+        let text = error.to_string();
+        assert!(
+            text.contains("chosen.json"),
+            "error should name the explicit config, got: {text}"
+        );
+        assert!(
+            !text.contains("not json at all"),
+            "sibling config must not be read"
+        );
+        let _ = fs::remove_dir_all(dir);
     }
 }

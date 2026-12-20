@@ -11,6 +11,7 @@ See [README.md](README.md) for the quick start and [CHANGELOG.md](CHANGELOG.md) 
 ## Capabilities
 
 - **One interface over three containers.** `detect_format` reports `ModelFormat` (`Cogarith`, `Gguf`, `SafeTensors`); `Loader::load` dispatches to the matching backend. GGUF and SafeTensors load natively on candle; `.cogarith` is delegated to an injected adapter.
+- **Explicit SafeTensors config.** `LoaderBuilder::with_safetensors_config(path)` overrides sibling discovery of `config.json`; the explicit path is authoritative and a missing file fails the load instead of silently loading a different architecture.
 - **Injected adapter boundary.** `CogarithAdapter::probe` reads at most a small prefix and returns only `bool`. No magic, header or layout bytes flow back into this crate; the adapter owns full validation of the private container.
 - **Fail-closed detection.** An unrecognised artifact is an error, never a guess. Without an adapter, a `.cogarith` load returns `LoadError::FormatNotSupported` and never falls back to another format.
 - **Opaque errors.** `LoadError::adapter` and `LoadError::backend` build short category codes; adapter/backend error text must not carry tensor names, layout indices or structural terms.

@@ -34,6 +34,12 @@ See `src/loader.rs` (`CogarithAdapter::probe`, `Loader::resolve_format`).
 
 See `Cargo.toml`.
 
+## How do I point SafeTensors at a specific `config.json`?
+
+`LoaderBuilder::with_safetensors_config(path)`. Without it the backend looks for `<dir>/config.json`, then `<stem>.config.json`. The explicit path is authoritative: discovery does not run afterwards, and if the file is missing the load fails with `MalformedFile` instead of silently using a sibling config that may describe a different architecture. That matters because a wrong-but-parseable config loads without error and only shows up as garbage output later.
+
+See `src/backend/safetensors.rs` and [docs/api.md](api.md).
+
 ## Does it phone home, download models or collect telemetry?
 
 No. Loading never downloads, resolves or phones home, and the crate performs no network access and no telemetry. A missing file is an I/O error, not a fetch. The crate also reads no keys, tokens or credentials.

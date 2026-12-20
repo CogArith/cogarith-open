@@ -161,6 +161,8 @@ pub trait ModelLoader: Send + Sync {
 pub struct LoaderBuilder {
     cogarith_adapter: Option<Box<dyn CogarithAdapter>>,
     tokenizer: Option<Arc<dyn Tokenizer>>,
+    /// Explicit `config.json` for the SafeTensors backend.
+    safetensors_config: Option<std::path::PathBuf>,
 }
 
 impl LoaderBuilder {
@@ -193,11 +195,25 @@ impl LoaderBuilder {
         self
     }
 
+    /// Point the SafeTensors backend at a specific `config.json`.
+    ///
+    /// Without this, the backend looks for `config.json` beside the checkpoint
+    /// and then for `<stem>.config.json`. Discovery is a convenience; when the
+    /// caller knows the right file, passing it here is authoritative. A path
+    /// that does not exist fails the load — it never falls back to a discovered
+    /// file, because silently loading the wrong architecture is worse than an
+    /// error.
+    pub fn with_safetensors_config(mut self, config_path: impl Into<std::path::PathBuf>) -> Self {
+        self.safetensors_config = Some(config_path.into());
+        self
+    }
+
     /// Finish the builder.
     pub fn build(self) -> Loader {
         Loader {
             cogarith_adapter: self.cogarith_adapter,
             tokenizer: self.tokenizer,
+            safetensors_config: self.safetensors_config,
         }
     }
 }
@@ -208,6 +224,13 @@ impl std::fmt::Debug for LoaderBuilder {
             .debug_struct("LoaderBuilder")
             .field("has_cogarith_adapter", &self.cogarith_adapter.is_some())
             .field("has_tokenizer", &self.tokenizer.is_some())
+            .field(
+                "safetensors_config",
+                &self
+                    .safetensors_config
+                    .as_ref()
+                    .map(|p| p.display().to_string()),
+            )
             .finish()
     }
 }
@@ -217,6 +240,8 @@ pub struct Loader {
     cogarith_adapter: Option<Box<dyn CogarithAdapter>>,
     #[cfg_attr(not(any(feature = "gguf", feature = "safetensors")), allow(dead_code))]
     tokenizer: Option<Arc<dyn Tokenizer>>,
+    #[cfg_attr(not(feature = "safetensors"), allow(dead_code))]
+    safetensors_config: Option<std::path::PathBuf>,
 }
 
 impl Loader {
@@ -291,7 +316,11 @@ impl Loader {
         path: &Path,
         device: &Device,
     ) -> Result<Box<dyn LoadedModel>, LoadError> {
-        let loader = crate::backend::safetensors::SafeTensorsLoader::new(self.tokenizer.clone());
+        let mut loader =
+            crate::backend::safetensors::SafeTensorsLoader::new(self.tokenizer.clone());
+        if let Some(config) = &self.safetensors_config {
+            loader = loader.with_config(config.clone());
+        }
         loader.load(path, device)
     }
 

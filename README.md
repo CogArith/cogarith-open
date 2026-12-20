@@ -21,7 +21,7 @@ Unified loading interface for three local model containers:
 | Format | Backend | Notes |
 |---|---|---|
 | GGUF | candle (`quantized_llama`) | native reader; Q4_K_M / Q8_0 supported |
-| SafeTensors | candle (`llama`) | needs a sibling `config.json` |
+| SafeTensors | candle (`llama`) | sibling `config.json`, or an explicit one via `with_safetensors_config` |
 | `.cogarith` | injected adapter | parser is **not** part of this crate |
 
 The crate is deliberately small: it defines traits, format detection and the two
