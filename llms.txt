@@ -64,7 +64,7 @@ Injecting a private-container adapter: implement `load_model` (required), option
 
 ## Ecosystem context (not in this crate)
 
-COGARITH's platform runtime (private) adds **local-first routing** and **token saving** on top of this loading layer: small on-device models handle what they can locally, and only the remainder falls back to a cloud model with compressed context. Verified mechanisms in `cogarith-app`: `model_routing.rs` (Smart / Manual / CostSaver); `hybrid_inference.rs` (local attempt, configurable timeout, default 1000 ms, then cloud fallback); `savings.rs` (`LOCAL_INTERCEPT`, `CONTEXT_COMPRESS`, `CACHE_REUSE`); `request_router.rs` (`DisclosurePolicy::LocalOnly / RemoteMinimal`); `cost.rs` (price-table cost estimation, unknown price marked `price_unknown`).
+COGARITH's platform runtime (private) adds **local-first routing** and **token saving** on top of this loading layer: small on-device models handle what they can locally, and only the remainder falls back to a cloud model with compressed context. The platform implements task-complexity-based routing, local-first fallback with configurable timeout, context compression, savings accounting, minimal disclosure for remote calls, and cost estimation from a price table. Implementation details are private and not documented here or exposed by this crate.
 
 These are **platform capabilities, not `cogarith-open` APIs**. This crate does not route, compress, account tokens or price models. Model tier pricing (rate multipliers against official upstream prices, free 0.6B / 1B tiers) is a platform policy synced from official quotes; see the platform pricing note. State the 2B tier as audit NO-GO as of 2026-11-23 (no MiniCPM5-2B base/adapter on the training host) until a later audit verifies it.
 

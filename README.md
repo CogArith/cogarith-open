@@ -1,8 +1,8 @@
 # cogarith-open
 
-> **定位 / Positioning**：COGARITH 是**生态入口**——专家集群、技能市场、权重库都在这个接入层之后，而不只是一个模型加载器。开源层负责**极致接入**（格式识别、加载、工具 schema、权限契约、成本记账）；**核心计算与调度在 NDA SDK**（私有 `cogarith-core`）。这是有意设计的边界，不是缺失功能。
+> **定位 / Positioning**：COGARITH 是**生态入口**——专家集群、技能市场、权重库都在这个接入层之后，而不只是一个模型加载器。开源层负责**极致接入**（格式识别、加载、工具 schema、权限契约）；**核心计算与调度在私有 SDK**。这是有意设计的边界，不是缺失功能。
 >
-> **Positioning (EN)**: COGARITH is an **ecosystem entry point** — expert clusters, skill market and weight library sit behind this layer — not merely a model loader. The open-source layer owns **maximal integration** (format detection, loading, tool schema, permission contract, cost accounting); the **compute and scheduling core lives in the NDA SDK** (private `cogarith-core`). This is a deliberate boundary, not a missing feature.
+> **Positioning (EN)**: COGARITH is an **ecosystem entry point** — expert clusters, skill market and weight library sit behind this layer — not merely a model loader. The open-source layer owns **maximal integration** (format detection, loading, tool schema, permission contract); the **compute and scheduling core lives in the private SDK**. This is a deliberate boundary, not a missing feature.
 
 > **公开契约 / Published contracts**（接入前请先读这两份）：
 > - [Tool catalog · 26 tools (generated)](docs/TOOL_CATALOG.generated.json) — 工具权威清单，由 `Tool` 枚举自动生成；数字以该文件为准，禁止手写。
@@ -40,15 +40,15 @@ native backends. The `.cogarith` container is handled by an application-supplied
 
 ## 省 token 的本地优先路线——不在本 crate 内
 
-COGARITH 平台（私有运行时 `cogarith-core` / `cogarith-app`）解决的核心问题是 **local-first routing + token saving**：端侧小模型能做的就在本地做完，只有本地做不了的复杂任务才回退云端大模型。这一段是**生态上下文**，不是 `cogarith-open` 的功能——本 crate 只做格式识别与加载分派，不做路由、不做压缩、不记账。
+COGARITH 平台（私有运行时）解决的核心问题是 **local-first routing + token saving**：端侧小模型能做的就在本地做完，只有本地做不了的复杂任务才回退云端大模型。这一段是**生态上下文**，不是 `cogarith-open` 的功能——本 crate 只做格式识别与加载分派，不做路由、不做压缩、不记账。
 
-私有运行时里已验证存在的机制（代码依据，`cogarith-app`）：
+私有运行时里已验证存在的机制（只描述能力，不涉及实现细节）：
 
-- **本地优先路由**：`model_routing.rs` 有 `RoutingMode::{Smart, Manual, CostSaver}`；按任务复杂度决定走本地还是云端，本地模型未就绪时不选本地；云端兜底前先跑本地，超时可配置，默认 1s（`hybrid_inference.rs`）。
-- **上下文压缩 / 精简**：`chat.rs` 有 `context_compression` 与上下文窗口；`model_agent.rs` 的 `trim_history` 按 64 条消息 + 3 MiB 预算丢弃最旧的非系统消息；发送云端前只发压缩后的最小上下文。
-- **省 token 记账**：`savings.rs` 记录三类事件——`LOCAL_INTERCEPT`（本地直接处理，未发云端的估算 token 数）、`CONTEXT_COMPRESS`（发云前压缩，原始大小 vs 实际发送）、`CACHE_REUSE`（命中历史摘要缓存，不重发）。
-- **披露策略**：`request_router.rs` 有 `DisclosurePolicy::{LocalOnly, RemoteMinimal}`；远端调用不得携带工作区路径。
-- **成本可算**：`cost.rs` 用内嵌 `cost_prices.json`（来源为 DeepSeek 官方定价页）按 `prompt/1e6*in + completion/1e6*out` 估算；查不到价就标 `price_unknown`，不猜价。
+- **本地优先路由**：按任务复杂度决定走本地还是云端；本地模型未就绪时不选本地；云端兜底前先跑本地，超时可配置。
+- **上下文压缩 / 精简**：发送云端前只发压缩后的最小上下文，而非整段会话历史。
+- **省 token 记账**：统计本地直接处理、发云前压缩、缓存复用三类节省，供用户面板查看。
+- **披露策略**：远端调用默认只带最小必要信息，不携带工作区路径。
+- **成本可算**：按官方基准价估算；查不到价就标为未知，不猜价。
 
 分工与定价策略（同样属于平台侧，不是本 crate 的 API）：0.6B / 1B 免费，2B 0.05×、4B 0.08×、9B 0.1×，随官方报价同步——倍率表与现状（含 MiniCPM5-2B 审计 NO-GO、9B 基座存在）见 [docs/MODEL_TIER_PRICING.md](docs/MODEL_TIER_PRICING.md)。本文档只说明"平台有这套路线"，不把平台能力写成本 crate 的能力。
 

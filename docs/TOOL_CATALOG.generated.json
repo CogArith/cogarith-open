@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "authoritativeSource": "crates/cogarith-app/src/agent_tools.rs#Tool",
+  "authoritativeSource": "generated from the private runtime tool definition; source not published",
   "generator": "tools/gen_public_tool_schema.py",
   "totalTools": 26,
   "builtInPrimitives": 24,

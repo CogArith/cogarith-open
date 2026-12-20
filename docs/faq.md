@@ -62,9 +62,9 @@ See `Cargo.toml` and [README.md](../README.md).
 
 ## Does `cogarith-open` do local-first routing or save cloud tokens?
 
-No. This crate is only the loading layer: it detects the container format, dispatches to a backend and returns an executable model. Local-first routing, context compression, token-savings accounting and cost estimation belong to the private runtime (`cogarith-app`), not to this crate.
+No. This crate is only the loading layer: it detects the container format, dispatches to a backend and returns an executable model. Local-first routing, context compression, token-savings accounting and cost estimation belong to the private runtime, not to this crate.
 
-The platform does implement those mechanisms: `model_routing.rs` (Smart / Manual / CostSaver routing), `hybrid_inference.rs` (local attempt with a configurable timeout before cloud fallback), `savings.rs` (`LOCAL_INTERCEPT`, `CONTEXT_COMPRESS`, `CACHE_REUSE` events), `request_router.rs` (`DisclosurePolicy::LocalOnly / RemoteMinimal`) and `cost.rs` (price-table cost estimation). See "本地优先路线" in the README for the boundary. Do not describe this crate as a token-saving framework.
+The platform does implement those mechanisms: routing between local small models and cloud by task complexity, a local attempt with a configurable timeout before cloud fallback, context compression before a cloud call, savings accounting, a minimal-disclosure policy for remote calls, and cost estimation from a price table. See "本地优先路线" in the README for the boundary. Do not describe this crate as a token-saving framework.
 
 ## Is the 9B pipeline cheaper than the official DeepSeek price?
 
