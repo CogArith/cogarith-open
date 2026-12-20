@@ -34,13 +34,17 @@ Select-String -Path Cargo.toml,CHANGELOG.md,.github/ISSUE_TEMPLATE/config.yml -P
 
 ### 1.2 git remote
 
-按维护者要求**暂不配置**，由维护者在 GitHub 建好仓库后手动执行：
+已配置并指向真实仓库：
 
 ```powershell
 cd cogarith-open
-git remote add origin https://github.com/CogArith/cogarith-open.git
+git remote -v
+# origin  https://github.com/CogArith/cogarith-open.git (fetch)
+# origin  https://github.com/CogArith/cogarith-open.git (push)
+
 git push -u origin main
-git push origin v0.1.0
+# 首次发布 tag 时单独执行（需单独授权）：
+# git push origin v0.1.0
 ```
 
 ---
@@ -75,8 +79,8 @@ rust-version = 1.82
 | 顺序 | 动作 | 验收 |
 |---|---|---|
 | 1 | 替换占位符为真实 org（`CogArith`） | 1.1 的验收命令零命中 |
-| 2 | `git remote add origin` + `git push -u origin main` | GitHub 上能看到 29 个打包文件对应的源码 |
-| 3 | `cargo publish --dry-run` | exit 0；打包 29 文件；无 warning |
+| 2 | `git remote add origin` + `git push -u origin main` | GitHub 上能看到打包清单中的 47 个文件对应的源码 |
+| 3 | `cargo publish --dry-run` | exit 0；打包 47 文件；无 warning |
 | 4 | `cargo package --list` | 包含 `LICENSE` / `NOTICE` / `README.md` / `CHANGELOG.md` / `SECURITY.md` / `CONTRIBUTING.md` / `CODE_OF_CONDUCT.md` |
 | 5 | 等维护者**逐项授权** push tag / `cargo publish` | 每步单独授权，不合并 |
 
@@ -107,7 +111,7 @@ error: attempting to make an HTTP request, but --offline was specified
 | # | 项 | 状态 |
 |---|---|---|
 | 1 | `cargo build` / `--no-default-features` | ✅ 通过 |
-| 2 | `cargo test` | ✅ 17 单元 + 1 doctest |
+| 2 | `cargo test --all-features` | ✅ 23 单元 + 1 doctest（本机离线实测；CI 另覆盖 no-default-features） |
 | 3 | `cargo clippy --all-features -- -D warnings` | ✅ 零诊断 |
 | 4 | `cargo fmt --check` | ✅ 通过 |
 | 5 | 泄漏扫描（扫描 6 类术语：通用领域词 + 架构标识词，词表见 `.github/workflows/ci.yml`） | ✅ 0 命中（含阳性对照验证扫描器有效） |
