@@ -38,6 +38,36 @@ native backends. The `.cogarith` container is handled by an application-supplied
 4. **无网络、无遥测。** 本 crate 不下载模型、不访问网络、不上报任何数据。
 5. **许可证为 Apache-2.0。** 见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
 
+## 省 token 的本地优先路线——不在本 crate 内
+
+COGARITH 平台（私有运行时 `cogarith-core` / `cogarith-app`）解决的核心问题是 **local-first routing + token saving**：端侧小模型能做的就在本地做完，只有本地做不了的复杂任务才回退云端大模型。这一段是**生态上下文**，不是 `cogarith-open` 的功能——本 crate 只做格式识别与加载分派，不做路由、不做压缩、不记账。
+
+私有运行时里已验证存在的机制（代码依据，`cogarith-app`）：
+
+- **本地优先路由**：`model_routing.rs` 有 `RoutingMode::{Smart, Manual, CostSaver}`；按任务复杂度决定走本地还是云端，本地模型未就绪时不选本地；云端兜底前先跑本地，超时可配置，默认 1s（`hybrid_inference.rs`）。
+- **上下文压缩 / 精简**：`chat.rs` 有 `context_compression` 与上下文窗口；`model_agent.rs` 的 `trim_history` 按 64 条消息 + 3 MiB 预算丢弃最旧的非系统消息；发送云端前只发压缩后的最小上下文。
+- **省 token 记账**：`savings.rs` 记录三类事件——`LOCAL_INTERCEPT`（本地直接处理，未发云端的估算 token 数）、`CONTEXT_COMPRESS`（发云前压缩，原始大小 vs 实际发送）、`CACHE_REUSE`（命中历史摘要缓存，不重发）。
+- **披露策略**：`request_router.rs` 有 `DisclosurePolicy::{LocalOnly, RemoteMinimal}`；远端调用不得携带工作区路径。
+- **成本可算**：`cost.rs` 用内嵌 `cost_prices.json`（来源为 DeepSeek 官方定价页）按 `prompt/1e6*in + completion/1e6*out` 估算；查不到价就标 `price_unknown`，不猜价。
+
+分工与定价策略（同样属于平台侧，不是本 crate 的 API）：0.6B / 1B 免费，2B 0.05×、4B 0.08×、9B 0.1×，随官方报价同步——倍率表与现状（含 MiniCPM5-2B 审计 NO-GO、9B 基座存在）见 [docs/MODEL_TIER_PRICING.md](docs/MODEL_TIER_PRICING.md)。本文档只说明"平台有这套路线"，不把平台能力写成本 crate 的能力。
+
+## 开发者搜索关键词（本 crate 已真实具备的能力）
+
+下表是 `cogarith-open` 已实现、且是开发者常搜的痛点，便于检索到位：
+
+| 开发者痛点 / 搜索词 | 本 crate 已解决的事实 |
+|---|---|
+| unified model loader, multi-format model loading | 一个接口覆盖 GGUF / SafeTensors / `.cogarith`；`detect_format` + `Loader::load` 分派 |
+| fail-closed, no silent fallback, format detection error | 未识别返回 `UnknownFormat`；扩展名与内容不符返回 `MalformedFile`；不猜、不回退、不 panic |
+| private format boundary, adapter injection, zero knowledge | 开源层零魔数、零解析器；注入 `CogarithAdapter`，`probe` 只回 `bool` |
+| pinned dependency, reproducible build, offline build | candle 三个 crate 精确锁定 `=0.11.0`；加载期无网络 |
+| no telemetry, air-gapped, dependency isolation | 无网络、无遥测；CI 做术语泄漏扫描与依赖隔离 |
+| opaque error, error handling, structured errors | `LoadError` / `InferenceError` 结构化错误码；adapter/backend 错误文本按契约不透明 |
+| optional feature, feature-gated inspection, dead-code elimination | `inspection` 默认关闭；`default-features = false` 得到只做格式探测的精简构建 |
+
+> 注意：本 crate **不**包含本地路由、上下文压缩、成本记账、模型定价。这些在私有运行时里；任何把本 crate 说成"省 token 框架"的说法都不准确。
+
 ## 公开 API 概览
 
 完整的符号、签名、feature 与返回/错误见 [docs/api.md](docs/api.md)。简述如下：

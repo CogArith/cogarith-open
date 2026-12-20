@@ -53,3 +53,17 @@ See `src/error.rs`.
 Default features are `gguf`, `safetensors` and `tokenizer`. The `inspection` feature (off by default) compiles the read-only tensor view (`VarBuilderLike` / `load_var_builder`). Building with `default-features = false` yields a format-detection-only build.
 
 See `Cargo.toml` and [README.md](../README.md).
+
+## Does `cogarith-open` do local-first routing or save cloud tokens?
+
+No. This crate is only the loading layer: it detects the container format, dispatches to a backend and returns an executable model. Local-first routing, context compression, token-savings accounting and cost estimation belong to the private runtime (`cogarith-app`), not to this crate.
+
+The platform does implement those mechanisms: `model_routing.rs` (Smart / Manual / CostSaver routing), `hybrid_inference.rs` (local attempt with a configurable timeout before cloud fallback), `savings.rs` (`LOCAL_INTERCEPT`, `CONTEXT_COMPRESS`, `CACHE_REUSE` events), `request_router.rs` (`DisclosurePolicy::LocalOnly / RemoteMinimal`) and `cost.rs` (price-table cost estimation). See "本地优先路线" in the README for the boundary. Do not describe this crate as a token-saving framework.
+
+## Is the 9B pipeline cheaper than the official DeepSeek price?
+
+Model tier pricing is a COGARITH platform policy, not a feature of this crate. The rate schedule (how each tier's price relates to the official upstream price) is documented in the platform pricing note and is synced from the official quote. This crate carries no pricing table and makes no price claim.
+
+## Is MiniCPM5-2B available right now?
+
+The 2B tier is a platform tier with a rate claim, but the 2026-11-23 artifact audit recorded MiniCPM5-2B as **NO-GO** at that time: no 2B base and no 2B LoRA adapter existed on the training host. Do not treat the 2B tier as shipped until a later audit shows the base, adapter and artifact are present and verified.
