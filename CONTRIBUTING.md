@@ -25,22 +25,21 @@ If a change needs any of the above, it belongs in the private layer, not here.
 Rust 1.82 or newer (the crate declares `rust-version = "1.82"`). CI runs stable
 on Linux, Windows and macOS.
 
-### Windows (MSVC) with an isolated `CARGO_HOME`
+### Windows (MSVC)
 
-Builds on this machine must run under the MSVC environment with a dedicated
-`CARGO_HOME`, because the shared cargo cache is primed for offline builds. Use
-exactly this command shape:
+Open a "Developer Command Prompt for VS 2022" (which sets up `cl.exe` and
+`link.exe`) and run the tests from the repository root:
 
 ```powershell
-cmd /c "set VSINSTALLDIR=&& set VCINSTALLDIR=&& set VCToolsInstallDir=&& set CARGO_HOME=F:\DevCache\cargo&& call F:\VSBuildTools\VC\Auxiliary\Build\vcvars64.bat >nul && cargo test --offline"
+cargo test --offline
 ```
 
 Notes:
 
-- Clearing `VSINSTALLDIR`, `VCINSTALLDIR` and `VCToolsInstallDir` first avoids
-  picking up a stale Visual Studio installation.
-- `set CARGO_HOME=...&&` must not contain a space before `&&`.
-- Pass `--offline`: the dependency set is already vendored in that cache.
+- Use `--offline` only when the dependency set is already vendored or cached;
+  otherwise drop `--offline` to let cargo fetch dependencies.
+- If you use a non-default `CARGO_HOME`, set it in your own shell before running
+  the command; do not rely on machine-specific paths.
 - A cold build of the candle and tokenizers dependency tree takes 5-10 minutes;
   allow a long timeout.
 

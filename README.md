@@ -167,10 +167,10 @@ cargo run --example custom_adapter
 
 ## 构建与测试
 
-Windows + MSVC 下使用隔离的 `CARGO_HOME`：
+Windows + MSVC 下，在 “Developer Command Prompt for VS 2022” 中运行：
 
 ```powershell
-cmd /c "set VSINSTALLDIR=&& set VCINSTALLDIR=&& set VCToolsInstallDir=&& set CARGO_HOME=F:\DevCache\cargo&& call F:\VSBuildTools\VC\Auxiliary\Build\vcvars64.bat >nul && cargo test --offline"
+cargo test --offline
 ```
 
 测试全部使用合成数据与临时目录，不需要联网，也不需要下载模型。
