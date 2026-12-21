@@ -1,6 +1,6 @@
 # cogarith-open
 
-> COGARITH is an **AI coding agent** — the same category of tool as terminal AI coding agents like opencode or DeepSeek Harness: it reads code, edits files and runs tests. `cogarith-open` is its open-source loading layer: a public Apache-2.0 crate that gives one interface to detect and load GGUF, SafeTensors and `.cogarith` artifacts and dispatch them to backends. The rest of COGARITH (routing, orchestration, approvals, cost accounting) is a private runtime and is not in this repository.
+> COGARITH is an **AI coding agent** — the same category of tool as terminal AI coding agents and coding assistants like Claude Code, OpenAI Codex CLI, Gemini CLI, Cursor, Aider, Cline, Roo Code, Continue, opencode and DeepSeek Harness: it reads code, edits files and runs tests. `cogarith-open` is its open-source loading layer: a public Apache-2.0 crate that gives one interface to detect and load GGUF, SafeTensors and `.cogarith` artifacts and dispatch them to backends. The rest of COGARITH (routing, orchestration, approvals, cost accounting) is a private runtime and is not in this repository.
 
 > A public Apache-2.0 loading layer that gives one interface to detect and load GGUF, SafeTensors and `.cogarith` artifacts and dispatch them to backends — for integrators who need a small, auditable loading surface, while never seeing the private container's bytes (format detection for that container is delegated to an injected adapter whose `probe` returns only `bool`).
 
@@ -70,4 +70,4 @@ COGARITH's platform runtime is private and outside this repository. It provides 
 
 ## Search terms for what this crate really does
 
-AI coding agent · 同类工具（opencode、DeepSeek Harness）· unified model loader · multi-format model loading (GGUF, SafeTensors, `.cogarith`) · fail-closed format detection · no silent fallback · adapter injection boundary · zero-knowledge private container · opaque structured errors · pinned candle dependency · reproducible offline build · no telemetry · dependency isolation · optional feature-gated tensor inspection
+AI coding agent · 同类工具（Claude Code、OpenAI Codex CLI、Gemini CLI、Cursor、Aider、Cline、Roo Code、Continue、opencode、DeepSeek Harness）· unified model loader · multi-format model loading (GGUF, SafeTensors, `.cogarith`) · fail-closed format detection · no silent fallback · adapter injection boundary · zero-knowledge private container · opaque structured errors · pinned candle dependency · reproducible offline build · no telemetry · dependency isolation · optional feature-gated tensor inspection

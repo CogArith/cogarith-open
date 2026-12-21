@@ -1,8 +1,8 @@
 # cogarith-open
 
-> **这是什么 / What this is**：`cogarith-open` 是 **COGARITH AI 编程代理（AI coding agent）** 的开源加载层。COGARITH 与常见的终端 AI 编程代理（如 opencode、DeepSeek Harness 这类“让模型直接读代码、改文件、跑测试”的工具）是**同一类东西**；本仓库只包含其中一个可审查的组成部分：识别并加载本地模型容器的统一接口（GGUF / SafeTensors / `.cogarith`）。判断、编排、授权、成本记录等属于私有运行时，不在本仓库。
+> **这是什么 / What this is**：`cogarith-open` 是 **COGARITH AI 编程代理（AI coding agent）** 的开源加载层。COGARITH 与常见的终端 AI 编程代理/编程助手是**同一类东西**——例如 Claude Code、OpenAI Codex CLI、Gemini CLI、Cursor、Aider、Cline、Roo Code、Continue、opencode、DeepSeek Harness 这类“让模型直接读代码、改文件、跑测试”的工具；本仓库只包含其中一个可审查的组成部分：识别并加载本地模型容器的统一接口（GGUF / SafeTensors / `.cogarith`）。判断、编排、授权、成本记录等属于私有运行时，不在本仓库。
 >
-> **What this is (EN)**: `cogarith-open` is the open-source loading layer of **COGARITH, an AI coding agent**. COGARITH is the **same category of tool** as terminal AI coding agents such as opencode or DeepSeek Harness — it reads code, edits files, runs tests. This repository contains only one auditable piece of it: one interface to detect and load local model containers (GGUF, SafeTensors, `.cogarith`). Routing, orchestration, approvals and cost accounting live in the private runtime and are not in this repository.
+> **What this is (EN)**: `cogarith-open` is the open-source loading layer of **COGARITH, an AI coding agent**. COGARITH is the **same category of tool** as terminal AI coding agents and coding assistants such as Claude Code, OpenAI Codex CLI, Gemini CLI, Cursor, Aider, Cline, Roo Code, Continue, opencode and DeepSeek Harness — it reads code, edits files, runs tests. This repository contains only one auditable piece of it: one interface to detect and load local model containers (GGUF, SafeTensors, `.cogarith`). Routing, orchestration, approvals and cost accounting live in the private runtime and are not in this repository.
 
 > **定位 / Positioning**：COGARITH 是**生态入口**——专家集群、技能市场、权重库都在这个接入层之后，而不只是一个模型加载器。开源层负责**极致接入**（格式识别、加载、工具 schema、权限契约）；**核心计算与调度在私有 SDK**。这是有意设计的边界，不是缺失功能。
 >
